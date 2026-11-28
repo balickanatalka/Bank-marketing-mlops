@@ -405,8 +405,10 @@ Wyniki i ograniczenia: [raport zajęć 8](reports/lesson8_serving.pl.md).
 Środowisko bieżącego etapu: Python **3.12.16**, uv **0.13.9**, zależności z `uv.lock`.
 Instrukcje budowania, eksportu modelu, Compose, skanów i publikacji:
 [CI i łańcuch dostaw](docs/CI_SUPPLY_CHAIN.pl.md).
-Aktualny stan wymagań i ograniczenia:
+Historyczny stan wymagań i ograniczenia z 2026-11-19:
 [raport techniczny zajęć 9](reports/lesson9_technical_public.pl.md).
+Wznowienie z 2026-11-29, potwierdzony przebieg GitHub Actions i poprawka obrazu:
+[aktualny raport zajęć 9](reports/lesson9_resume_20261129.pl.md).
 Nie uznajemy lokalnego builda za dowód udanego GitHub Actions.
 
 Opis bramek, odtwarzania środowiska i ograniczeń bezpieczeństwa:
@@ -415,5 +417,6 @@ Opis bramek, odtwarzania środowiska i ograniczeń bezpieczeństwa:
 Lokalnie wdrożono wariant 1: osobne joby funkcjonalne i audyty bezpieczeństwa,
 z zachowaniem ścisłej blokady publikacji. Czerwony security nie blokuje już
 testowania kandydata, ale blokuje publikację i pełny sukces workflow.
-Aktualna allowlista znajduje się w publicznym raporcie technicznym powyżej.
+Historyczna allowlista pozostaje w raporcie technicznym z 2026-11-19.
+Aktualny zakres czterech plików opisuje [raport wznowienia z 2026-11-29](reports/lesson9_resume_20261129.pl.md).
 GitHub Actions nie został jeszcze uruchomiony dla tych lokalnych zmian.

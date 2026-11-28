@@ -1,6 +1,6 @@
 ---
 title: Zajęcia 9 — CI, kontener i łańcuch dostaw
-updated: 2026-11-19
+updated: 2026-11-29
 ---
 
 # Zakres i bramki
@@ -90,10 +90,13 @@ powodują FAIL; nie ma fallbacku do lokalnego zbioru ani syntetyki.
 Do artefaktów trafiają tylko raporty JSON i JUnit, bez CSV, modeli i baz MLflow.
 Final test i replay nie są używane do treningu ani wyboru modelu.
 
-Zmiana bramki UCI jest przygotowana lokalnie. Jej potwierdzenie na GitHubie
-wymaga osobno zatwierdzonej publikacji i nowego przebiegu; wcześniejszy CI
-pomijał rzeczywistą bramkę UCI. Szczegóły i dowody lokalne:
-[raport obowiązkowej bramki UCI](../reports/lesson9_uci_ci_20261120.pl.md).
+Obowiązkową bramkę UCI potwierdził na GitHubie
+[przebieg 44644932713](https://github.com/balickanatalka/Bank-marketing-mlops/actions/runs/44644932713)
+dla commita `a835c10965e59b12f5db813690ec39d6f05d911e`:
+`functional_checks` zakończył się sukcesem. Cały workflow zakończył się błędem
+bezpieczeństwa; sukces testów nie oznacza zgody na publikację.
+Dowody lokalne opisuje [raport bramki UCI](../reports/lesson9_uci_ci_20261120.pl.md),
+a aktualny stan [wznowienie zajęć 9](../reports/lesson9_resume_20261129.pl.md).
 
 # Model poza obrazem
 
@@ -140,17 +143,23 @@ budowania i digest opublikowany w rejestrze. Do dalszego dostarczania należy u�
 `ghcr.io/owner/repository@sha256:...`, zamiast ruchomego tagu.
 Provenance nie jest tutaj podpisem kryptograficznym ani dowodem zakończonego wdrożenia.
 
-Zdalne Actions, GHCR oraz ochrona gałęzi wymagają opublikowania zmian i konfiguracji
-repozytorium przez uprawnionego właściciela. Wymagane checki to
+Wymagane checki ochrony gałęzi to
 `functional_checks`, `functional_image`, `security_dev`, `security_runtime`,
 `security_history` i `security_image`. `publish` jest warunkowy i nie powinien
-być wymaganym checkiem PR. Nie włączono ochrony gałęzi ani nie wysłano obrazu.
-Nie ma jeszcze dowodu zielonego/czerwonego PR na GitHubie ani pomiaru czasu runnera.
-Cel poniżej trzech minut pozostaje celem do zmierzenia.
+być wymaganym checkiem PR. W sesji 2026-11-29 nie zmieniano ustawień ochrony
+gałęzi ani nie wysyłano obrazu; skuteczność ochrony wymaga osobnego dowodu.
+Nie ma jeszcze dowodu kontrolowanego zielonego/czerwonego PR ani publikacji GHCR.
 
-Stan po lokalnym wdrożeniu wariantu 1 i rekomendowana allowlista:
+Odczyt API GitHub z 2026-11-29 potwierdził: `functional_checks`,
+`functional_image`, `security_runtime` i `security_history` — sukces;
+`security_dev` i `security_image` — błąd; `publish` — pominięty.
+Przebieg od startu pierwszego joba do końca ostatniego trwał 280 s (4 min 40 s),
+w tym `functional_checks` 150 s i `functional_image` 128 s.
+Cel całego CI poniżej trzech minut nie został osiągnięty.
+
+Historyczny stan po lokalnym wdrożeniu wariantu 1 i ówczesna allowlista:
 [raport techniczny zajęć 9](../reports/lesson9_technical_public.pl.md).
-Wyniki lokalne nie są wynikiem niewykonanego jeszcze GitHub Actions.
+Jego wyniki z 2026-11-19 nie opisują późniejszego przebiegu GitHub Actions.
 
 # Aktualne ograniczenia bezpieczeństwa
 
@@ -160,13 +169,19 @@ kodu przez pickle. Lokalny, zaufany cache ogranicza ekspozycję, ale nie usuwa
 zgłoszenia. Pełny audyt pozostaje blokujący. Nie wolno udostępniać cache
 niezaufanym użytkownikom ani akceptować cudzych plików cache/modeli.
 
-Obraz Debian ma również zgłoszenia HIGH bez dostępnych poprawek według
-ostatniego lokalnego skanu. Aktualny publiczny raport powyżej podaje wyniki,
-stan dowodów i jawną allowlistę. Nie zastępuje nowego skanu przed publikacją.
-Bieżąca minimalizacja usuwa wyłącznie niepotrzebny pakiet `mount`, bez autoremove
-i bez usuwania Essential. Smoke test sprawdza brak mount/umount i zależności DVC
-w runtime. Wynik spadł z 47 do 43 HIGH, ale 11 CVE i podatność developerskiego
-diskcache pozostają otwarte według ostatnich lokalnych dowodów.
+Obraz Debian ma również zgłoszenia HIGH. Skan archiwum dotychczasowego obrazu
+z bazą Trivy pobraną 2026-11-29 wykazał 50 HIGH, 14 unikalnych CVE i 0 CRITICAL.
+Wskazał jedną dostępną poprawkę: `libzstd1=1.5.7+dfsg-1+deb13u1` dla
+`CVE-2026-124851`. Wersję potwierdza
+[tracker Debiana](https://security-tracker.debian.org/tracker/CVE-2026-124851).
+Dockerfile instaluje ją obok istniejącej poprawki zlib. Wyniki przebudowy
+i skanu nowego obrazu opisuje [aktualny raport](../reports/lesson9_resume_20261129.pl.md).
+Na tej samej bazie nowy obraz ma 49 HIGH (13 CVE), 0 CRITICAL; Trivy nadal
+zwraca kod 1 i blokuje publikację.
+Wcześniejsze 43 HIGH dotyczyły starszej bazy skanera; liczby należy porównywać
+z uwzględnieniem daty i digesta obrazu. Usunięcie pakietu `mount` nadal odbywa
+się bez autoremove i bez usuwania Essential. Smoke test sprawdza brak mount/umount
+i zależności DVC w runtime.
 To otwarte ryzyka; nie deklarujemy czystego skanu ani ukończenia poziomu 4,0/5,0.
 Kolejny krok to analiza tych zgłoszeń i bezpieczna naprawa lub uzasadniona decyzja
 o zmianie komponentów. Nie dodajemy ogólnego `ignore-unfixed` ani `continue-on-error`.
