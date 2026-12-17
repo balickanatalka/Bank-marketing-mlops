@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REQUIRED_JOBS = (
     "functional_checks",
     "functional_image",
+    "lifecycle_checks",
     "security_dev",
     "security_runtime",
     "security_history",
@@ -36,6 +37,56 @@ CYCLONEDX_CONDITION = (
 )
 OCI_SOURCE = "oci-archive:${{ env.BANK_CI_EVIDENCE_DIR }}/image.oci.tar"
 IMAGE_ACTION = "./.github/actions/check-image"
+LIFECYCLE_CHECK = (
+    "uv run --locked python -B -m scripts.check_lesson12 --output artifacts/lesson12/ci-checks"
+)
+LIFECYCLE_DEMO = (
+    "CHECKS_SHA256=\"$(sha256sum artifacts/lesson12/ci-checks/checks.json | cut -d ' ' -f1)\" "
+    "uv run --locked python -B -m scripts.demo_lesson12 "
+    "--output artifacts/lesson12/ci-demo --checks artifacts/lesson12/ci-checks/checks.json "
+    '--checks-sha256 "$CHECKS_SHA256" --execute'
+    " uv run --locked python -B -m scripts.trigger_drift_ct --synthetic-demo "
+    "--output artifacts/lesson12/ci-drift --checks artifacts/lesson12/ci-checks/checks.json "
+    '--checks-sha256 "$CHECKS_SHA256" --execute'
+)
+STAGING_COMMAND = (
+    "uv run --locked python -m scripts.ci_staging "
+    '--image "$IMAGE@$EXPECTED_IMAGE_DIGEST" --expected-digest "$EXPECTED_IMAGE_DIGEST" '
+    "--registry-digests registry-digest.json --output artifacts/ci/staging --execute"
+)
+DELIVERY_REPORTS = ["registry-digest.json", "artifacts/ci/staging/*.json"]
+
+
+def validate_lifecycle_gate(job: dict) -> None:
+    """Require fresh, non-skipped lifecycle qualification followed by all demo scenarios."""
+    steps = job["steps"]
+    selected = []
+    for command in ["uv sync --locked", LIFECYCLE_CHECK, LIFECYCLE_DEMO]:
+        matches = [s for s in steps if normalize(s.get("run", "")) == command]
+        require(
+            len(matches) == 1 and "if" not in matches[0],
+            "Missing unconditional lifecycle gate",
+        )
+        selected.append(steps.index(matches[0]))
+    require(selected == sorted(selected), "Lifecycle qualification must precede the demo")
+    uploads = [s for s in steps if s.get("uses", "").startswith("actions/upload-artifact@")]
+    require(len(uploads) == 1, "Expected one lifecycle reports upload")
+    upload = uploads[0]
+    require(upload.get("if") == "always()", "Retain lifecycle evidence after a failed gate")
+    require(
+        upload["with"]["path"].splitlines()
+        == [
+            "artifacts/lesson12/ci-checks/checks.json",
+            "artifacts/lesson12/ci-checks/tests.xml",
+            "artifacts/lesson12/ci-checks/*.log",
+            "artifacts/lesson12/ci-checks/failure.json",
+            "artifacts/lesson12/ci-demo/summary.json",
+            "artifacts/lesson12/ci-demo/failure.json",
+            "artifacts/lesson12/ci-drift/decision.json",
+            "artifacts/lesson12/ci-drift/drift-*.json",
+        ],
+        "Lifecycle CI may upload reports only, never cohorts, registries or model bundles",
+    )
 
 
 def publication_allowed(event: str, ref: str, requested: bool, results: dict) -> bool:
@@ -95,7 +146,7 @@ def validate_uci_gate(job: dict) -> None:
     steps = job["steps"]
     commands = [
         "uv run --locked python -m scripts.ci_uci prepare --directory artifacts/ci/uci",
-        "uv run --locked pytest -q --junitxml=artifacts/ci/tests.xml",
+        "uv run --locked --extra rag pytest -q --junitxml=artifacts/ci/tests.xml",
         "uv run --locked python -m scripts.ci_uci verify-tests "
         "--junit artifacts/ci/tests.xml > artifacts/ci/uci/quality-gate.json",
     ]
@@ -143,7 +194,7 @@ def validate_policy(workflow: dict, action: dict) -> None:
         if name != "publish":
             require("permissions" not in job, "Only publish may request a writable token")
             require("if" not in job, "Required checks must not be conditionally skipped")
-        if name.startswith("security_") or name == "functional_checks":
+        if name.startswith("security_") or name in {"functional_checks", "lifecycle_checks"}:
             require("needs" not in job, "Audit and functional checks must run independently")
         for step in job["steps"]:
             command = step.get("run", "")
@@ -151,12 +202,17 @@ def validate_policy(workflow: dict, action: dict) -> None:
             if "docker push" in command or "docker/login-action@" in step.get("uses", ""):
                 require(name == "publish", "Registry publication escaped the gated job")
             if name == "publish":
-                require("if" not in step, "Publication steps must retain default success gating")
+                reports_upload = step.get("uses", "").startswith("actions/upload-artifact@")
+                require(
+                    "if" not in step or (reports_upload and step["if"] == "always()"),
+                    "Publication steps must retain default success gating",
+                )
     require(
         jobs["functional_image"]["needs"] == ["functional_checks"],
         "Functional image is coupled to security",
     )
     validate_uci_gate(jobs["functional_checks"])
+    validate_lifecycle_gate(jobs["lifecycle_checks"])
     for name, mode in [
         ("functional_image", "false"),
         ("security_image", "true"),
@@ -180,6 +236,8 @@ def validate_policy(workflow: dict, action: dict) -> None:
             "Wrong dependency profile",
         )
         require("--locked" in exports[0]["run"], "Dependency export must use the lock")
+        if name == "security_dev":
+            require("--all-extras" in exports[0]["run"], "Audit must include optional providers")
         require("--output" in audits[0]["run"], "Raw dependency audit must be retained")
         directory = "artifacts/ci/" + name.replace("_", "-")
         expected_audit = (
@@ -332,6 +390,29 @@ def validate_policy(workflow: dict, action: dict) -> None:
         "Missing identity assertion before push",
     )
     require("docker build" not in push["run"], "Publication may not rebuild the tested candidate")
+    staging = [s for s in publish["steps"] if "scripts.ci_staging" in s.get("run", "")]
+    require(len(staging) == 1, "Missing automatic staging gate after publication")
+    require(
+        normalize(staging[0]["run"]) == STAGING_COMMAND
+        and staging[0].get("env", {}).get("EXPECTED_IMAGE_DIGEST")
+        == "${{ steps.candidate.outputs.digest }}",
+        "Staging must use the exact verified published digest without bypasses",
+    )
+    uploads = [
+        s for s in publish["steps"] if s.get("uses", "").startswith("actions/upload-artifact@")
+    ]
+    require(len(uploads) == 1, "Expected one delivery reports upload")
+    require(
+        uploads[0].get("if") == "always()"
+        and uploads[0]["with"]["path"].splitlines() == DELIVERY_REPORTS,
+        "Retain delivery reports after failure; never upload model or image bytes",
+    )
+    require(
+        publish["steps"].index(push)
+        < publish["steps"].index(staging[0])
+        < publish["steps"].index(uploads[0]),
+        "Staging must follow publication and precede delivery reporting",
+    )
 
 
 def main() -> None:

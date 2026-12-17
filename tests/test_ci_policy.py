@@ -253,3 +253,70 @@ def test_real_uci_gate_cannot_be_omitted_or_leak_raw_data(mutation):
         upload["with"]["path"] += "\nartifacts/ci/uci/*.csv"
     with pytest.raises(ValueError):
         validate_policy(workflow, action)
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    ["no_checks", "skip_checks", "old_receipt", "no_demo", "demo_first", "cohort_upload"],
+)
+def test_lifecycle_cannot_skip_qualification_or_export_training_assets(mutation):
+    workflow, action = copy.deepcopy(documents())
+    steps = workflow["jobs"]["lifecycle_checks"]["steps"]
+    checks = next(s for s in steps if "scripts.check_lesson12" in s.get("run", ""))
+    demo = next(s for s in steps if "scripts.demo_lesson12" in s.get("run", ""))
+    if mutation == "no_checks":
+        steps.remove(checks)
+    elif mutation == "skip_checks":
+        checks["if"] = "false"
+    elif mutation == "old_receipt":
+        demo["run"] = demo["run"].replace('"$CHECKS_SHA256"', '"old-receipt"')
+    elif mutation == "no_demo":
+        steps.remove(demo)
+    elif mutation == "demo_first":
+        steps.remove(demo)
+        steps.insert(steps.index(checks), demo)
+    else:
+        steps[-1]["with"]["path"] += "\nartifacts/lesson12/ci-demo/**"
+    with pytest.raises(ValueError):
+        validate_policy(workflow, action)
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "no_staging",
+        "skip_staging",
+        "masked_staging",
+        "mutable_tag",
+        "wrong_digest",
+        "before_push",
+        "failure_reports",
+        "model_upload",
+    ],
+)
+def test_delivery_requires_published_digest_and_keeps_failure_reports(mutation):
+    workflow, action = copy.deepcopy(documents())
+    steps = workflow["jobs"]["publish"]["steps"]
+    staging = next(s for s in steps if "scripts.ci_staging" in s.get("run", ""))
+    if mutation == "no_staging":
+        steps.remove(staging)
+    elif mutation == "skip_staging":
+        staging["if"] = "false"
+    elif mutation == "masked_staging":
+        staging["run"] += " || true"
+    elif mutation == "mutable_tag":
+        staging["run"] = staging["run"].replace(
+            '"$IMAGE@$EXPECTED_IMAGE_DIGEST"', '"$IMAGE:latest"'
+        )
+    elif mutation == "wrong_digest":
+        staging["env"]["EXPECTED_IMAGE_DIGEST"] = "unverified"
+    elif mutation == "before_push":
+        push = next(s for s in steps if "docker push" in s.get("run", ""))
+        steps.remove(staging)
+        steps.insert(steps.index(push), staging)
+    elif mutation == "failure_reports":
+        steps[-1].pop("if")
+    else:
+        steps[-1]["with"]["path"] += "\nartifacts/lesson10/**"
+    with pytest.raises(ValueError):
+        validate_policy(workflow, action)

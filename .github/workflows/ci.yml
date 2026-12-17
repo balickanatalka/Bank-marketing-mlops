@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  MLFLOW_ENABLE_TELEMETRY: 'false'
+  MLFLOW_DISABLE_TELEMETRY: 'true'
   MLFLOW_DISABLE_AGENT_HINT: '1'
   OMP_NUM_THREADS: '1'
   OPENBLAS_NUM_THREADS: '1'
@@ -41,14 +41,14 @@ jobs:
         with:
           version: '0.13.9'
           enable-cache: true
-      - run: uv sync --locked
+      - run: uv sync --locked --extra rag
       - run: uv run --locked python -m scripts.verify_ci_policy
       - run: uv run --locked ruff check .
       - run: uv run --locked ruff format --check .
       - name: Download and validate pinned public UCI data
         run: uv run --locked python -m scripts.ci_uci prepare --directory artifacts/ci/uci
       - name: Unit, data, registry, API v1 and property tests
-        run: uv run --locked pytest -q --junitxml=artifacts/ci/tests.xml
+        run: uv run --locked --extra rag pytest -q --junitxml=artifacts/ci/tests.xml
       - name: Require executed real UCI quality gate
         run: uv run --locked python -m scripts.ci_uci verify-tests --junit artifacts/ci/tests.xml > artifacts/ci/uci/quality-gate.json
       - name: Short synthetic validation and training
@@ -78,6 +78,45 @@ jobs:
           artifact-name: functional-image
           scan-security: 'false'
 
+  lifecycle_checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: '0.13.9'
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Require fresh lifecycle tests and source-bound receipt
+        run: uv run --locked python -B -m scripts.check_lesson12 --output artifacts/lesson12/ci-checks
+      - name: Exercise retraining, rejection, rollback and invalid-data blocks
+        shell: bash
+        run: |
+          CHECKS_SHA256="$(sha256sum artifacts/lesson12/ci-checks/checks.json | cut -d ' ' -f1)"
+          uv run --locked python -B -m scripts.demo_lesson12 --output artifacts/lesson12/ci-demo --checks artifacts/lesson12/ci-checks/checks.json --checks-sha256 "$CHECKS_SHA256" --execute
+          uv run --locked python -B -m scripts.trigger_drift_ct --synthetic-demo --output artifacts/lesson12/ci-drift --checks artifacts/lesson12/ci-checks/checks.json --checks-sha256 "$CHECKS_SHA256" --execute
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: lifecycle-checks
+          path: |
+            artifacts/lesson12/ci-checks/checks.json
+            artifacts/lesson12/ci-checks/tests.xml
+            artifacts/lesson12/ci-checks/*.log
+            artifacts/lesson12/ci-checks/failure.json
+            artifacts/lesson12/ci-demo/summary.json
+            artifacts/lesson12/ci-demo/failure.json
+            artifacts/lesson12/ci-drift/decision.json
+            artifacts/lesson12/ci-drift/drift-*.json
+          retention-days: 14
+          if-no-files-found: error
+
   security_dev:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -94,7 +133,7 @@ jobs:
           enable-cache: true
       - run: mkdir -p artifacts/ci/security-dev
       - name: Export complete developer and test profile
-        run: uv export --locked --all-groups --no-hashes --no-emit-project --output-file artifacts/ci/security-dev/requirements.txt
+        run: uv export --locked --all-groups --all-extras --no-hashes --no-emit-project --output-file artifacts/ci/security-dev/requirements.txt
       - name: Blocking complete dependency audit
         run: uvx --from pip-audit==2.10.1 pip-audit --strict --disable-pip --no-deps -r artifacts/ci/security-dev/requirements.txt --format json --output artifacts/ci/security-dev/pip-audit.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -165,9 +204,9 @@ jobs:
           scan-security: 'true'
 
   publish:
-    needs: [functional_checks, functional_image, security_dev, security_runtime, security_history, security_image]
+    needs: [functional_checks, functional_image, lifecycle_checks, security_dev, security_runtime, security_history, security_image]
     if: >-
-      ${{ github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main' && needs.functional_checks.result == 'success' && needs.functional_image.result == 'success' && needs.security_dev.result == 'success' && needs.security_runtime.result == 'success' && needs.security_history.result == 'success' && needs.security_image.result == 'success' }}
+      ${{ github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main' && needs.functional_checks.result == 'success' && needs.functional_image.result == 'success' && needs.lifecycle_checks.result == 'success' && needs.security_dev.result == 'success' && needs.security_runtime.result == 'success' && needs.security_history.result == 'success' && needs.security_image.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -200,8 +239,16 @@ jobs:
           docker image inspect "$IMAGE:$GITHUB_SHA" --format '{{json .RepoDigests}}' > registry-digest.json
           printf 'Commit: %s\nImage: %s:%s\n' "$GITHUB_SHA" "$IMAGE" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
           cat registry-digest.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Deploy published digest to ephemeral demo and require API smoke
+        env:
+          EXPECTED_IMAGE_DIGEST: ${{ steps.candidate.outputs.digest }}
+        run: uv run --locked python -m scripts.ci_staging --image "$IMAGE@$EXPECTED_IMAGE_DIGEST" --expected-digest "$EXPECTED_IMAGE_DIGEST" --registry-digests registry-digest.json --output artifacts/ci/staging --execute
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
-          name: registry-digest
-          path: registry-digest.json
+          name: delivery-evidence
+          path: |
+            registry-digest.json
+            artifacts/ci/staging/*.json
+          retention-days: 14
           if-no-files-found: error

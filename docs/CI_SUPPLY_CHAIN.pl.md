@@ -1,6 +1,6 @@
 ---
 title: Zajęcia 9 — CI, kontener i łańcuch dostaw
-updated: 2026-11-29
+updated: 2026-12-14
 ---
 
 # Zakres i bramki
@@ -17,7 +17,13 @@ dostępna historia Git) i `security_image` (osobny kandydat, SBOM/provenance i T
 Każdy skaner zachowuje rzeczywisty kod wyjścia. Nie ma `continue-on-error`.
 Zielone joby funkcjonalne obok czerwonego security nie oznaczają zielonego workflow.
 
-`publish` wymaga sukcesu wszystkich sześciu jobów, ręcznego opt-in i gałęzi main.
+`lifecycle_checks` niezależnie kwalifikuje kod CT i uruchamia pięć scenariuszy
+na nowych danych syntetycznych: promocję, odrzucenie regresji, rollback aktywacji
+oraz blokady braku etykiet i błędnego checksum. Receipt wiąże aktualne źródła
+z rzeczywiście wykonanymi testami; pominięcie testu nie daje zgody na trening.
+Raporty i JUnit są zachowywane również po niepowodzeniu.
+
+`publish` wymaga sukcesu wszystkich siedmiu jobów, ręcznego opt-in i gałęzi main.
 Przed logowaniem do GHCR ponownie buduje, testuje i skanuje dokładnego kandydata,
 który miałby zostać opublikowany. Sprawdza jego digest, potem taguje go bez
 ponownej budowy. Błąd tej kontroli również blokuje login/push.
@@ -143,8 +149,27 @@ budowania i digest opublikowany w rejestrze. Do dalszego dostarczania należy u�
 `ghcr.io/owner/repository@sha256:...`, zamiast ruchomego tagu.
 Provenance nie jest tutaj podpisem kryptograficznym ani dowodem zakończonego wdrożenia.
 
+Po udanym push ten sam job automatycznie wywołuje `scripts.ci_staging`.
+Skrypt wymaga zgodności referencji z `registry-digest.json` i digestem sprawdzonego
+kandydata. Pobiera wyłącznie tę przypiętą referencję, sprawdza tożsamość obrazu,
+przygotowuje nowy model syntetyczny istniejącą procedurą zajęć 10 i uruchamia
+kontener demonstracyjny. Wymaga live/ready oraz poprawnej odpowiedzi predykcji v1.
+Nie buduje ponownie obrazu i nie zmienia aliasów historycznego rejestru.
+Kontener ma unikalną nazwę i jest usuwany w bloku `finally` istniejącego smoke testu.
+
+Artefakt `delivery-evidence` zachowuje `registry-digest.json` oraz małe raporty
+`artifacts/ci/staging/*.json`, także po błędzie. Nie wysyła modeli, danych, baz
+ani archiwum OCI. Brak gotowości lub predykcji kończy job błędem. Ponieważ test
+następuje po push, obraz może już istnieć w GHCR mimo czerwonego joba: nie wolno
+wtedy uznać dostarczenia za udane. To nietrwałe demo na runnerze, bez zmiany
+działającej usługi lub produkcyjnego championa i bez pomiaru SLO.
+
+Weryfikacja lokalna i ograniczenia z 2026-12-14:
+[raport kontynuacji](../reports/coursework_20261214.pl.md).
+Nowa ścieżka dostarczenia wymaga jeszcze rzeczywistego zielonego przebiegu CI.
+
 Wymagane checki ochrony gałęzi to
-`functional_checks`, `functional_image`, `security_dev`, `security_runtime`,
+`functional_checks`, `functional_image`, `lifecycle_checks`, `security_dev`, `security_runtime`,
 `security_history` i `security_image`. `publish` jest warunkowy i nie powinien
 być wymaganym checkiem PR. W sesji 2026-11-29 nie zmieniano ustawień ochrony
 gałęzi ani nie wysyłano obrazu; skuteczność ochrony wymaga osobnego dowodu.

@@ -1,5 +1,23 @@
 # Komponenty zewnętrzne
 
+**Uzupełnienie 2026-12-03:** lock aktualizuje MLflow, MLflow Skinny i MLflow
+Tracing do 3.18.0 (Apache-2.0), semver do 3.1.3 (BSD-3-Clause) i dodaje
+python-multipart 0.0.34 (Apache-2.0). Opcjonalny profil `rag` obejmuje Microsoft
+Agent Framework Core 1.26.0, adapter Ollama 1.0.0b261112 (MIT) i Qdrant Client
+1.20.0 (Apache-2.0). Wagi, serwer Qdrant i źródła opisuje
+[karta RAG](RAG_MODEL_CARD.pl.md). Niższe tabele są inwentaryzacją historyczną;
+bieżące wersje zależności przechodnich określają lock i wygenerowany SBOM.
+
+**Zajęcia 11 (2026-12-03):** dodano bezpośrednio przypięty
+prometheus-client 0.26.0 (Apache-2.0). OpenTelemetry API/SDK 1.45.2
+(Apache-2.0) były już w lockfile; teraz są deklarowane bezpośrednio.
+Prometheus 3.13.6 distroless (Apache-2.0) jest osobnym obrazem demonstratora.
+Źródła: [klient Python](https://github.com/prometheus/client_python),
+[OpenTelemetry Python](https://github.com/open-telemetry/opentelemetry-python),
+[Prometheus](https://github.com/prometheus/prometheus).
+Licencje komponentów bazowych obrazu nadal obowiązują; ta nota nie jest
+nowym SBOM ani wynikiem skanu podatności.
+
 **Uzupełnienie zajęć 9 (2026-11-19):** bieżący runtime to Python 3.12.16 (PSF),
 uv 0.13.9 (MIT OR Apache-2.0), baza Debian trixie i Tornado 6.6.1 (Apache-2.0).
 Niżej pozostaje historyczna inwentaryzacja wcześniejszego etapu.
