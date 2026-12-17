@@ -1,0 +1,13 @@
+services:
+  qdrant:
+    image: qdrant/qdrant@sha256:9bfc89f9914fc14876a88c05270685921a55b8877b254a98bcc1cc2f0a424cd2
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports: ["127.0.0.1:6335:6333"]
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+    tmpfs:
+      - /qdrant/storage:size=256m,uid=10001,gid=10001
+      - /qdrant/snapshots:size=64m,uid=10001,gid=10001

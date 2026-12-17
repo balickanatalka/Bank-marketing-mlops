@@ -1,0 +1,100 @@
+schema_version: 1
+ollama_url: http://127.0.0.1:11434
+qdrant_url: http://127.0.0.1:6337
+embedding_model: bge-m3:567m
+embedding_digest: 7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab
+generation_model: qwen3:4b
+generation_digest: 359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7
+prompt_version: rag_v32
+retrieval_policy: hybrid_bm25_parent_v1
+context_characters: 24000
+generation_passages: 12
+generation_think: false
+generation_max_tokens: 1024
+detailed_generation_max_tokens: 1536
+generation_context_tokens: 16384
+verification_think: false
+verification_max_tokens: 256
+query_entities:
+- challenger
+- dummy
+- pdays
+- duration
+- APProxy
+- final_test
+- replay
+strict_query_entities: []
+query_aliases:
+  zduplikowane:
+  - duplikaty
+  - identyczne wiersze
+  - identyfikatora klienta
+  zmienna objaśniana:
+  - target
+  - y
+  - 'yes'
+  - 'no'
+  bez etykiet:
+  - without labels
+  - drift
+  - alert
+  próg:
+  - threshold
+  - decision threshold
+  progu:
+  - threshold
+  - decision threshold
+  żywotność:
+  - liveness
+  - /health/live
+  gotowość:
+  - readiness
+  - /health/ready
+chunk_characters: 2400
+overlap_characters: 240
+top_k: 5
+minimum_score: 0.35
+source_hints:
+  docs/MODEL_CARD.md:
+  - karta modelu
+  - karcie modelu
+  - model card
+  - MODEL_CARD
+  docs/DATA_CARD.md:
+  - karta danych
+  - data card
+  - DATA_CARD
+  docs/RUNBOOK.pl.md:
+  - runbook
+  - RUNBOOK
+  docs/CI_SUPPLY_CHAIN.pl.md:
+  - CI_SUPPLY_CHAIN
+evaluation_policy:
+  version: rag_acceptance_v1
+  maximum_p95_seconds: 30.0
+  minimum_groundedness: 0.9
+  minimum_relevance: 0.9
+documents:
+- docs/DATA_CARD.md
+- docs/MODEL_CARD.md
+- docs/LEAKAGE.md
+- docs/EXPERIMENT_PROTOCOL.md
+- docs/API_CONTRACT.md
+- docs/MODEL_REGISTRY.pl.md
+- docs/MONITORING.pl.md
+- docs/LESSON12.pl.md
+- docs/RUNBOOK.pl.md
+- docs/RISK_REGISTER.pl.md
+- docs/LINEAGE.md
+- reports/experiment_comparison.md
+- reports/LIFECYCLE_STATUS.pl.md
+- docs/REPRODUCIBILITY.md
+- docs/CI_SUPPLY_CHAIN.pl.md
+- docs/LESSON10_STAGE4.pl.md
+answer_policy: evidence_v2
+soft_source_hints: false
+maximum_citations: 3
+generation_fact_limit: 24
+context_policy: balanced_v1
+context_passages: 12
+generation_context_characters: 8000

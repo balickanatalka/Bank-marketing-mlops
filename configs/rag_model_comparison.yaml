@@ -1,0 +1,26 @@
+experiment_version: model_context_v1
+scope: offline_fact_selection_component
+retrieval_config: configs/rag_candidate.yaml
+questions: evals/rag_model_comparison_dev_v1.jsonl
+prompt: prompts/rag_model_comparison_v1.yaml
+ollama_url: http://127.0.0.1:11434
+models:
+  - name: qwen3:4b
+    digest: 359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7
+    think: false
+  - name: gemma3:4b
+    digest: a2af6cc3eb7fa8be8504abaf9b04e88f17a119ec3f04a3addf55f92841195f5a
+options:
+  temperature: 0
+  seed: 42
+  num_ctx: 16384
+  num_predict: 1024
+  top_k: 40
+  top_p: 0.9
+  repeat_penalty: 1
+maximum_citations: 3
+maximum_selected_facts: 12
+maximum_seconds: 600
+request_timeout_seconds: 60
+minimum_quality: 0.9
+maximum_p95_seconds: 30
