@@ -1,0 +1,43 @@
+# Reuse the stage-3 runtime; keep its accepted router and both API slots untouched.
+services:
+  release-router:
+    extends: {file: compose.demo.shadow.yaml, service: router}
+    entrypoint: [python, -m, uvicorn, promotion_router:create_app, --factory, --app-dir, /router, --host, 0.0.0.0, --port, "8000", --no-access-log, --limit-concurrency, "32", --timeout-keep-alive, "2"]
+    environment:
+      BANK_RELEASE_ID: ${BANK_RELEASE_ID:?Set release ID}
+      BANK_RELEASE_SHA256: ${BANK_RELEASE_SHA256:?Set release manifest hash}
+    volumes:
+      - type: bind
+        source: ${BANK_RELEASE_READER:?Set frozen routing reader}
+        target: /router/promotion_state.py
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${BANK_RELEASE_FACTORY:?Set frozen promotion factory}
+        target: /router/promotion_router.py
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${BANK_RELEASE_CONTROL:?Set new release control directory}
+        target: /release
+        read_only: true
+        bind: {create_host_path: false}
+    labels: {bank_marketing.demo_scope: lesson10_stage4}
+  probe:
+    extends: {file: compose.demo.shadow.yaml, service: probe}
+    environment:
+      BANK_PROMOTION_MODE: ${BANK_PROMOTION_MODE:-preflight}
+      BANK_PROMOTION_EXPECTED: ${BANK_PROMOTION_EXPECTED:-1}
+      BANK_PROMOTION_BATCH: ${BANK_PROMOTION_BATCH:-0}
+    volumes:
+      - type: bind
+        source: ${BANK_RELEASE_DATA:?Set frozen synthetic generator}
+        target: /promotion_data.py
+        read_only: true
+        bind: {create_host_path: false}
+    labels: {bank_marketing.demo_scope: lesson10_stage4}
+
+networks:
+  demo:
+    external: true
+    name: ${BANK_SHADOW_NETWORK:?Set verified isolated network}

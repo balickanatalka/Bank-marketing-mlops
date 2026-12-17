@@ -1,0 +1,88 @@
+x-runtime: &runtime
+  image: ${BANK_DEMO_IMAGE_ID:?Set verified local image ID}
+  pull_policy: never
+  user: "10001:10001"
+  read_only: true
+  tmpfs:
+    - /tmp:size=128m,mode=1777
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  init: true
+  networks: [demo]
+
+x-environment: &environment
+  MLFLOW_ENABLE_TELEMETRY: "false"
+  MLFLOW_DISABLE_AGENT_HINT: "1"
+  OMP_NUM_THREADS: "1"
+  OPENBLAS_NUM_THREADS: "1"
+
+services:
+  blue:
+    <<: *runtime
+    environment:
+      <<: *environment
+      BANK_MARKETING_SERVING_BUNDLE: /model
+      BANK_MARKETING_SERVING_RECEIPT_SHA256: ${BANK_DEMO_BLUE_RECEIPT:?Set blue receipt hash}
+    volumes:
+      - type: bind
+        source: ${BANK_DEMO_BLUE_BUNDLE:?Set verified blue bundle directory}
+        target: /model
+        read_only: true
+        bind:
+          create_host_path: false
+    labels:
+      bank_marketing.demo_scope: lesson10_stage2
+      bank_marketing.slot: blue
+
+  green:
+    <<: *runtime
+    environment:
+      <<: *environment
+      BANK_MARKETING_SERVING_BUNDLE: /model
+      BANK_MARKETING_SERVING_RECEIPT_SHA256: ${BANK_DEMO_GREEN_RECEIPT:?Set green receipt hash}
+    volumes:
+      - type: bind
+        source: ${BANK_DEMO_GREEN_BUNDLE:?Set verified green bundle directory}
+        target: /model
+        read_only: true
+        bind:
+          create_host_path: false
+    labels:
+      bank_marketing.demo_scope: lesson10_stage2
+      bank_marketing.slot: green
+
+  probe:
+    <<: *runtime
+    profiles: [tools]
+    entrypoint: [python, /probe.py]
+    environment:
+      <<: *environment
+      PYTHONPATH: /app
+      BANK_DEMO_PROBE: ${BANK_DEMO_PROBE:-}
+    healthcheck:
+      disable: true
+    volumes:
+      - type: bind
+        source: ${BANK_DEMO_PROBE_SCRIPT:?Set internal probe script}
+        target: /probe.py
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${BANK_DEMO_BLUE_BUNDLE:?Set verified blue bundle directory}
+        target: /models/blue
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${BANK_DEMO_GREEN_BUNDLE:?Set verified green bundle directory}
+        target: /models/green
+        read_only: true
+        bind:
+          create_host_path: false
+    labels:
+      bank_marketing.demo_scope: lesson10_stage2
+
+networks:
+  demo:
+    internal: true

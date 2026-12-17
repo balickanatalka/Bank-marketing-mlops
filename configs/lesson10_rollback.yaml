@@ -1,0 +1,4 @@
+# Local synthetic demo only; these are operational probes, not model quality gates.
+consecutive_failures: 3
+maximum_prediction_ms: 500.0
+probe_interval_seconds: 1.0

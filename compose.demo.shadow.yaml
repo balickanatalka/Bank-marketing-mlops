@@ -1,0 +1,57 @@
+# Companion to compose.demo.yaml: attach only new stage-3 services to its verified network.
+x-runtime: &runtime
+  image: ${BANK_SHADOW_IMAGE:?Set verified immutable local image ID}
+  pull_policy: never
+  user: "10001:10001"
+  read_only: true
+  tmpfs: ["/tmp:size=64m,mode=1777"]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  init: true
+  networks: [demo]
+
+services:
+  router:
+    <<: *runtime
+    entrypoint: [python, -m, uvicorn, shadow_router:create_app, --factory, --app-dir, /router, --host, 0.0.0.0, --port, "8000", --no-access-log, --limit-concurrency, "32", --timeout-keep-alive, "2"]
+    environment:
+      PYTHONPATH: /router:/app
+      BANK_SHADOW_SETTINGS: /router/settings.json
+      MLFLOW_ENABLE_TELEMETRY: "false"
+      MLFLOW_DISABLE_AGENT_HINT: "1"
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+    volumes:
+      - type: bind
+        source: ${BANK_SHADOW_CODE:?Set frozen router file}
+        target: /router/shadow_router.py
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${BANK_SHADOW_SETTINGS:?Set frozen limits file}
+        target: /router/settings.json
+        read_only: true
+        bind: {create_host_path: false}
+    labels:
+      bank_marketing.demo_scope: lesson10_stage3
+  probe:
+    <<: *runtime
+    profiles: [tools]
+    entrypoint: [python, /probe.py]
+    environment:
+      PYTHONPATH: /app
+      BANK_SHADOW_CASE: ${BANK_SHADOW_CASE:-positive}
+    healthcheck: {disable: true}
+    volumes:
+      - type: bind
+        source: ${BANK_SHADOW_PROBE:?Set frozen internal client}
+        target: /probe.py
+        read_only: true
+        bind: {create_host_path: false}
+    labels:
+      bank_marketing.demo_scope: lesson10_stage3
+
+networks:
+  demo:
+    external: true
+    name: ${BANK_SHADOW_NETWORK:?Set verified stage-2 internal network}
