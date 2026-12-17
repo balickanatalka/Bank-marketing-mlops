@@ -46,7 +46,13 @@ def test_only_train_validation_returned(monkeypatch):
     frame = pd.DataFrame({"age": [1, 2]})
     monkeypatch.setattr(experiments, "ensure_data", lambda *a: {"sha256": "pinned"})
     monkeypatch.setattr(experiments.pd, "read_csv", lambda *a, **k: frame)
-    monkeypatch.setattr(experiments, "validate_dataframe", lambda *a: None)
+    validated_rows = []
+
+    def validate(value, *, expected_rows):
+        assert value is frame
+        validated_rows.append(expected_rows)
+
+    monkeypatch.setattr(experiments, "validate_dataframe", validate)
     # Holdout objects cannot be interpreted as frames or used for scoring.
     monkeypatch.setattr(
         experiments,
@@ -55,6 +61,7 @@ def test_only_train_validation_returned(monkeypatch):
     )
     train, validation, _ = experiments.training_inputs(load_config())
     assert train is frame and validation is frame
+    assert validated_rows == [41188]
 
 
 def test_local_tracking_six_runs_roundtrip_and_exclusive_reports(tmp_path, monkeypatch):

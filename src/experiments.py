@@ -166,7 +166,7 @@ def training_inputs(config: dict) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
     """Reuse raw integrity, schema and chronological split; return train/validation only."""
     manifest = ensure_data(ROOT / config["data"]["raw"], ROOT / config["data"]["manifest"])
     frame = pd.read_csv(ROOT / config["data"]["raw"], sep=";")
-    validate_dataframe(frame)
+    validate_dataframe(frame, expected_rows=manifest.get("rows", 41188))
     parts = chronological_split(frame, config["split"])
     return parts["train"], parts["validation"], manifest
 

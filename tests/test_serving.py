@@ -301,6 +301,40 @@ def test_openapi_snapshot_and_response_contract():
             PredictResponse.model_validate(broken)
 
 
+def test_pdf_aliases_share_predictions_and_expose_safe_model_identity(service):
+    settings, _ = service
+    with TestClient(create_app(settings)) as client:
+        original = client.post("/v1/predict", json=example_request()).json()
+        alias = client.post("/api/v1/predict", json=example_request()).json()
+        original.pop("request_id")
+        alias.pop("request_id")
+        assert alias == original
+        assert client.get("/health").status_code == client.get("/health/live").status_code == 200
+        assert client.get("/ready").status_code == client.get("/health/ready").status_code == 200
+        info = client.get("/model-info").json()
+        assert (info["model_name"], info["model_version"]) == (
+            original["model_name"],
+            original["model_version"],
+        )
+        assert info["lineage"]["source_run_id"]
+        assert set(info["lineage"]) == {
+            "git_sha",
+            "source_run_id",
+            "raw_sha256",
+            "data_config_sha256",
+            "protocol_sha256",
+            "uv_lock_sha256",
+        }
+
+
+def test_model_info_and_pdf_readiness_fail_closed_without_model():
+    with TestClient(create_app(model_loader=lambda: None)) as client:
+        assert client.get("/health").status_code == 200
+        for path in ("/ready", "/model-info"):
+            response = client.get(path)
+            assert response.status_code == 503 and response.json()["error"] == "model_unavailable"
+
+
 def test_portable_bundle_parity_and_no_registry_dependency(service, tmp_path):
     settings, store = service
     before = fingerprint(store.directory)

@@ -101,6 +101,16 @@ class HealthResponse(ContractModel):
     status: Literal["alive", "ready"]
 
 
+class ModelInfoResponse(ContractModel):
+    """Public model identity and safe lineage identifiers, without local paths or inputs."""
+
+    contract_version: Literal["v1"]
+    model_name: str
+    model_version: str
+    decision_threshold: float = Field(ge=0, le=1)
+    lineage: dict[str, str | None]
+
+
 def example_request() -> dict:
     """Return synthetic, valid data rather than copying any customer record."""
     return {

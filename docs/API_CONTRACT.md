@@ -107,6 +107,17 @@ Nie zwracamy ścieżek, treści wyjątków, tracebacków ani wartości wejściow
 `GET /health/ready`: 200 z `status=ready` albo 503 w powyższym formacie błędu.
 Odpowiedzi health zawierają także `contract_version=v1`.
 
+Od audytu PDF z 2026-12-15 dostępne są również aliasy planu:
+`POST /api/v1/predict`, `GET /health` i `GET /ready`. Mają ten sam kontrakt,
+preprocessing i zachowanie błędów co pierwotne ścieżki. Monitoring normalizuje
+alias predykcji do `/v1/predict`, więc dotychczasowe alerty obejmują obie ścieżki.
+
+`GET /model-info` zwraca nazwę i wersję załadowanego modelu, próg oraz bezpieczne
+identyfikatory lineage: Git SHA, source run ID i hashe danych/konfiguracji/locka.
+Nie zwraca ścieżek lokalnych ani rekordów wejściowych. Pole niedostępne w danym
+formacie modelu ma wartość null. Bez gotowego modelu endpoint zwraca 503.
+Przejście od tych danych do artefaktów opisuje [LINEAGE](LINEAGE.md).
+
 ## Stabilność kontraktu
 
 To pierwszy zewnętrzny kontrakt, niezależny od wewnętrznych nazw kolumn.

@@ -12,6 +12,18 @@ from uuid import uuid4
 from src.serving_contract import PredictResponse, example_request
 
 
+def remove_owned_container(name: str, original_error: Exception | None = None) -> None:
+    """Fail on cleanup errors while preserving an earlier smoke failure as the cause."""
+    try:
+        result = subprocess.run(["docker", "rm", "--force", name], capture_output=True, timeout=30)
+        if result.returncode:
+            raise RuntimeError("Owned smoke container cleanup failed")
+    except (OSError, subprocess.TimeoutExpired, RuntimeError) as error:
+        if original_error is None:
+            raise RuntimeError("Owned smoke container cleanup failed") from error
+        original_error.add_note("Owned smoke container cleanup also failed")
+
+
 def check_image(image: str, bundle: Path | None = None, receipt_hash: str | None = None) -> dict:
     """Check HTTP readiness/prediction and non-root identity with a read-only mount."""
     name = "bank-marketing-smoke-" + uuid4().hex
@@ -55,6 +67,7 @@ def check_image(image: str, bundle: Path | None = None, receipt_hash: str | None
         except urllib.error.HTTPError as error:
             return error.code, json.load(error)
 
+    original_error = None
     try:
         subprocess.run(command, check=True, capture_output=True, timeout=120)
         binding = subprocess.check_output(
@@ -112,8 +125,11 @@ def check_image(image: str, bundle: Path | None = None, receipt_hash: str | None
             "development_tools_present": False,
             "mount_tools_present": False,
         }
+    except Exception as error:
+        original_error = error
+        raise
     finally:
-        subprocess.run(["docker", "rm", "--force", name], capture_output=True, timeout=30)
+        remove_owned_container(name, original_error)
 
 
 def main() -> None:
