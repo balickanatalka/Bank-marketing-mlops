@@ -14,7 +14,7 @@ GitHub Actions, promocji ani automatycznego retrainingu. ML final_test/replay
 nie były ponownie oceniane. Testy integracyjne tworzyły własne syntetyczne
 modele i rejestry wyłącznie w nowym katalogu testowym.
 
-Pełne nowe dowody: [rag-quality-20261215-185030-1cdf29cc](../artifacts/rag-quality-20261215-185030-1cdf29cc/).
+Pełne nowe dowody: `artifacts/rag-quality-20261215-185030-1cdf29cc/` (Dowód lokalny — niepublikowany).
 Są ignorowane przez Git. Historia poprzednich raportów nie została nadpisana.
 
 ## A. Dokładna lista plików

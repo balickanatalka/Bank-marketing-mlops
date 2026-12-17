@@ -11,7 +11,7 @@ Wersja użytkownika na porcie 8034 działa w tym samym procesie. Nowy wariant v3
 jest dostępny wyłącznie lokalnie: <http://127.0.0.1:8036/docs>.
 
 Dowody tej iteracji znajdują się w osobnym katalogu
-[rag-generalization-20261215-204326-e89c16aa](../artifacts/rag-generalization-20261215-204326-e89c16aa/).
+`artifacts/rag-generalization-20261215-204326-e89c16aa/` (Dowód lokalny — niepublikowany).
 Są lokalnymi artefaktami, nie wymagają publikowania danych ani modeli.
 Dotychczasowe [wyniki poprzedniej iteracji](0102-local-quality.pl.md) pozostają
 historycznym zapisem, a nie wynikami powtórzonymi w tej iteracji.

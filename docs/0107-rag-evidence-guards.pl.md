@@ -11,7 +11,7 @@ Pilota 9B nie ponawiano, jego wynik pozostaje niejednoznaczny. Nie podmieniono
 modelu, promptu, konfiguracji działających usług ani indeksu Qdrant.
 
 Nowe dowody są w osobnym katalogu
-[rag-validator-repair-20261216-8f7adbed](../artifacts/rag-validator-repair-20261216-8f7adbed/).
+`artifacts/rag-validator-repair-20261216-8f7adbed/` (Dowód lokalny — niepublikowany).
 Szczegóły: `REPORT.pl.md`, `saved-pilot-diagnosis.json`, testy JUnit,
 snapshot kodu sprzed zmian oraz kontrola integralności.
 

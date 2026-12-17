@@ -15,7 +15,7 @@ samych procesach. Qwen3-4B-Thinking-2507 Q4_K_M i BGE-M3 F16 nie zmieniły się.
 Nie pobierano modeli, nie uruchamiano treningu ML, final_test ani replay.
 
 Nowe dowody:
-[rag-context-repair-20261215-230916-c19bf591](../artifacts/rag-context-repair-20261215-230916-c19bf591/).
+`artifacts/rag-context-repair-20261215-230916-c19bf591/` (Dowód lokalny — niepublikowany).
 Poprzednie [porównanie modeli](0105-rag-model-comparison.pl.md) pozostaje osobnym
 eksperymentem. Jego wyniki nie są bezpośrednio porównywalne z poniższym DEV20.
 

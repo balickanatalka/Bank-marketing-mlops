@@ -10,7 +10,7 @@ nie zmieniono konfiguracji działającego RAG i nie wybrano nowego modelu docelo
 Badanie dotyczy komponentu wyboru faktów, nie pełnej akceptacji API.
 
 Dowody są w nowym, lokalnym katalogu
-[rag-model-comparison-20261215-221844-92bfcf04](../artifacts/rag-model-comparison-20261215-221844-92bfcf04/).
+`artifacts/rag-model-comparison-20261215-221844-92bfcf04/` (Dowód lokalny — niepublikowany).
 Zachowano wcześniejsze [wyniki v30](0103-rag-generalization.pl.md) oraz
 [plan jednorazowej oceny końcowej](0104-rag-final-evaluation-plan.pl.md).
 
