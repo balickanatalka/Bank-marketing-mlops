@@ -1,13 +1,32 @@
-# Niezależna weryfikacja odtwarzalności
+---
+title: Niezależne odtworzenie — wymagany dowód człowieka
+updated: 2026-12-15
+---
 
-Status: nie wykonano. Ten dokument opisuje protokół i nie potwierdza pozytywnego wyniku.
+# Status: PENDING
 
-Weryfikacja obejmuje świeży klon opublikowanej wersji, `uv sync --locked`,
-`python -m src.cli all` przez `uv run --locked` oraz `uv run --locked pytest -q`.
-Środowisko nie powinno zawierać wcześniejszej `.venv`, CSV ani modeli projektu.
+Użytkownik potwierdził 2026-12-15, że niezależna osoba jeszcze nie odtworzyła
+projektu. Zgodnie z jego decyzją dowód pozostaje brakujący.
 
-Raport z wykonania powinien zawierać datę, SHA commita, system, wersje Python/uv,
-użyte polecenia, kody wyjścia, hash danych, metryki i rozbieżności względem raportu
-referencyjnego. Problemy należy powiązać z poprawkami i wynikiem ponowienia.
-Identyfikator recenzenta może być pseudonimem; logi nie powinny zawierać sekretów
-ani prywatnych ścieżek. Niezależnego wykonania nie zastępuje lokalny test reprodukcji.
+Nie przedstawiono jeszcze potwierdzonego raportu niezależnej osoby. Ten dokument
+jest instrukcją przeglądu; testy Codex i lokalne kopie autora nie zastępują tego
+warunku PDF, s. 24, 27 i 28. Nie deklarujemy zakończonej obrony ani zatwierdzenia
+przez prowadzącego.
+
+Po przygotowaniu końcowej wersji recenzent zapisuje:
+
+- swoje imię/nazwę oraz datę i deklarację niezależności;
+- adres repozytorium i dokładny commit pobrany świeżym klonem;
+- wersje systemu, Pythona, uv i Dockera;
+- wykonane komendy z README, kody zakończenia i miejsca raportów;
+- kontrolę manifestu danych oraz rzeczywiście wykonaną bramkę jakości UCI;
+- odpowiedź API i wersję modelu, wynik scenariusza awarii i odtworzenia;
+- ocenę instrukcji, brakujących lokalnych zależności i otwartych problemów.
+
+Recenzent nie kopiuje datasetu/modelu ani prywatnych baz z komputera autora.
+Korzysta z odtwarzania publicznego UCI po checksum i własnych nowych katalogów.
+Sekretów oraz danych osobowych nie zapisuje w raporcie. Opisuje także nieudane
+próby; sam zrzut uruchomionej strony nie zastępuje odtwarzalności.
+
+Akceptacja semantyczna RAG ma osobny, związany z konkretnym przebiegiem formularz
+[`scripts.review_rag`](RAG_MODEL_CARD.pl.md#polityka-akceptacji-i-recenzja).

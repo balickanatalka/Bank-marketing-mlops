@@ -88,8 +88,8 @@ Nie potrzeba remote ani DagsHub; `dvc push` nie jest częścią procedury.
 
 Seed dla DVC ustawiaj w configs/lesson4.yaml. Obecność PROJEKT_SEED jest odrzucana,
 aby DVC nie pominął zmiany nieśledzonego parametru. Dotychczasowe CLI nadal
-obsługuje tę zmienną. Nie ma API; train/serve skew jest testowane przez porównanie
-wsadu z pojedynczym rekordem i zapisanym Pipeline, bez ponownego fit.
+obsługuje tę zmienną. Train/serve skew jest testowane przez porównanie
+wsadu z pojedynczym rekordem, zapisanym Pipeline oraz działającym API, bez ponownego fit.
 
 `dvc.lock` pochodzi z izolowanej kopii bez SCM, na tym samym komputerze i w tym
 samym środowisku uv.lock. Nie dowodzi niezależnej reprodukcji na innym sprzęcie;

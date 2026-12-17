@@ -9,6 +9,37 @@ analizę eksploracyjną, dwa modele klasyfikacyjne oraz powtarzalny eksperyment
 uruchamiany z wiersza poleceń. System ma charakter eksperymentalny.
 Nie jest przeznaczony do podejmowania rzeczywistych decyzji finansowych.
 
+Audyt PDF i wszystkich wymagań z czatu (2026-12-15):
+[mapa 37 wymagań](docs/COMPLIANCE_MATRIX.pl.md),
+[raport dowodów i braków](reports/compliance_audit_20261215.pl.md).
+Nawigacja dokumentacji: [przegląd](docs/0000-overview.md);
+[konkretne warunki pozostałe do zamknięcia](docs/0101-acceptance.pl.md).
+Zamrożony model ma [jeden raport final_test](docs/FINAL_MODEL_CARD.pl.md).
+Nie używamy tego wyniku do dalszego doboru ani promocji. Pieczęć zużycia danych
+w `metadata/final_test_seals/` musi pozostać w repozytorium po świeżym klonie.
+Pełna akceptacja poziomu 5,0 pozostaje otwarta.
+
+**Aktualizacja dokumentacji: 2026-12-17.** Poniżej podano ostatnie zachowane
+dowody; nie ponawiano skanów podatności Trivy/pip-audit, treningu ani ewaluacji RAG.
+
+| Zakres | Data ostatniego skanu | Wynik bezpieczeństwa |
+| --- | --- | --- |
+| ML API — lokalny obraz po poprawce, bez podmiany działającego demo | 2026-12-16 | 47 → 45 HIGH, 0 CRITICAL; CVE-2026-150246 usunięta, cała bramka nadal FAIL |
+| Aktywny Qdrant 1.20.0 — skan jego obrazu | 2026-12-17 | 93 HIGH, 0 CRITICAL; FAIL, usługa nie była aktualizowana |
+| Izolowany kandydat Qdrant 1.20.4 | 2026-12-17 | 78 HIGH, 0 CRITICAL; FAIL mimo zgodności danych i klienta |
+| Prometheus 3.13.6 | 2026-12-16 | 16 HIGH, 0 CRITICAL; FAIL, bez aktualizacji usługi |
+| Pełny profil developerski | 2026-12-16 | 6 wpisów pip-audit w diskcache/orjson; FAIL, oddzielnie od runtime |
+
+Ostatnia ograniczona próba RAG z 2026-12-16: **75% kompletności przy wymaganych
+90% — FAIL**. Poprawne HTTP, cytowania i odmowy nie zastępują kompletności.
+Historyczne wyniki wcześniejszych wariantów zachowano. Szczegóły, źródła dowodów
+i brak niezależnej akceptacji: [bieżące warunki zamknięcia](docs/0101-acceptance.pl.md).
+
+Lokalne dopracowanie RAG i monitoringu:
+[demonstracja oraz odtworzenie przez drugą osobę](docs/LOCAL_REVIEW.pl.md).
+Oryginalny demonstrator pozostaje na porcie 8032; kandydat jest odrębnym
+procesem na 8034. Wyniki historyczne i nowe pomiary należy oceniać oddzielnie.
+
 ## Zakres projektu
 
 | Zaimplementowane | Planowane w kolejnych etapach |
@@ -16,22 +47,27 @@ Nie jest przeznaczony do podejmowania rzeczywistych decyzji finansowych.
 | Python, uv, plik blokady zależności i konfiguracja YAML | Dalsza automatyzacja jakości i utrzymania |
 | Automatyczne pobieranie UCI, manifest i pełny kontrakt danych | Weryfikacja operacyjna w kolejnych etapach |
 | Walidacja danych i podział chronologiczny | Zielony zdalny CI i zatwierdzona publikacja obrazu |
-| Notebook EDA, DummyClassifier i LogisticRegression | Staging, shadow deployment i rollback |
-| Wspólny preprocessing, trening i ewaluacja przez CLI | Monitoring, dryf, SLI/SLO i kontrolowany retraining |
-| Testy pytest, Ruff i lokalne hooki pre-commit | Microsoft RAG z ewaluacją, cytowaniami i tracingiem |
+| Notebook EDA, DummyClassifier i LogisticRegression | Zielony przebieg automatycznego stagingu po skanach |
+| Wspólny preprocessing, trening i ewaluacja przez CLI | Kalibracja SLI/SLO i automatyczne dostarczanie CT |
+| Testy pytest, Ruff i lokalne hooki pre-commit | Niezależna reprodukcja i semantyczna recenzja RAG |
 | Pipeline DVC: download, validate, prepare, train, evaluate; cache i parametry | Feature store tylko przy uzasadnionej potrzebie |
 | MLflow lokalnie: SQLite, 6 eksperymentów, parametry, metryki i artefakty | Dalsze etapy udostępniania modeli |
 | FastAPI: kontrakt v1, model z registry, health/ready, testy i lokalne demo HTTP | Produkcyjne zatwierdzenie modelu i usługi |
 | Docker, workflow CI, SBOM, skany i przenośna paczka modelu | Usunięcie otwartych zgłoszeń bezpieczeństwa; GHCR po zielonych bramkach |
+| Lokalny BLUE/GREEN, shadow, promocja i przetestowany rollback na poziomie API | Pełny przebieg wdrożenia i rollbacku na czystym runnerze |
+| Monitoring czterech warstw, OpenTelemetry, Prometheus i raporty okien | Długookresowy pomiar SLO |
+| Ocena replay/proxy AP i podgrup; syntetyczny CT, MLflow, bramki i rollback | Integracja wdrożeniowa po zielonych skanach |
+| Obowiązkowa bramka CT w CI i staging opublikowanego digesta | Potwierdzenie nowej ścieżki na zdalnym runnerze |
+| Microsoft RAG: osobny endpoint, lokalne modele, ewaluacja, cytowania i tracing | Zamknięcie wszystkich bramek i niezależnej akceptacji |
 
-Microsoft RAG będzie rozszerzeniem korzystającym z dokumentacji i raportów MLOps.
+Microsoft RAG korzysta z dokumentacji i raportów MLOps; końcowa akceptacja jakości pozostaje otwarta.
 Nie zastępuje klasycznego modelu ani wymagań związanych z jego cyklem życia.
 
 Zajęcia 3: przygotowano metadane DVC i lokalny cache surowego CSV.
 DagsHub i zdalny magazyn DVC nie są wymagane. Odtworzenie zapewnia oficjalne UCI
 z weryfikacją SHA-256. Lokalne DVC sprawdzamy osobno; pipeline DVC jest etapem
 kolejnych zajęć. Procedura lokalnej weryfikacji i odtworzenia z UCI:
-[odtwarzalność](docs/REPRODUCIBILITY.md#zajęcia-3-integralność-i-lokalne-dvc).
+[odtwarzalność](docs/REPRODUCIBILITY.md#zajęcia-3-historyczny-punkt-wyjścia).
 Pipeline `dvc.yaml` i `dvc.lock` wdrożono na zajęciach 4. Bieżące rozbieżności
 DVC są opisane w raportach; ich usunięcie nie jest częścią zajęć 7.
 
@@ -112,7 +148,7 @@ ręcznego odtwarzania preprocessingu.
 
 Fabryka znajduje się w `src/features/build.py`. Test porównuje przetwarzanie
 wsadowe z pojedynczym rekordem odtworzonym z obiektu JSON oraz predykcje po
-serializacji. API pozostaje przyszłym etapem. Kontrakt odrzuca rzeczywiste null;
+serializacji oraz predykcję API. Kontrakt odrzuca rzeczywiste null;
 `unknown` jest jawną kategorią, a `nonexistent` opisuje wynik poprzedniej kampanii.
 Nie stosujemy imputacji tych etykiet ani feature store — [ADR](docs/ADR/0001-feature-store.md).
 
@@ -150,7 +186,10 @@ or model promotion. The aggregate [comparison](reports/experiment_comparison.md)
 [protocol](docs/EXPERIMENT_PROTOCOL.md), [model card](docs/MODEL_CARD.md) and executed
 `notebooks/02_model_experiments.ipynb` describe actual validation results.
 See [reproduction instructions](docs/REPRODUCIBILITY.md) for export and local MLflow UI.
-Final test and replay remain reserved. API and Microsoft RAG are future work.
+The validation protocol reserved final test for a separately frozen final report.
+That one-time report is now recorded in [the final model card](docs/FINAL_MODEL_CARD.pl.md);
+its consumption seal must be preserved. Replay remains monitoring-only.
+The API and local Microsoft RAG are implemented; their current evidence is listed below.
 
 ## Zajęcia 7: lokalny Model Registry
 
@@ -420,3 +459,88 @@ testowania kandydata, ale blokuje publikację i pełny sukces workflow.
 Historyczna allowlista pozostaje w raporcie technicznym z 2026-11-19.
 Aktualny zakres czterech plików opisuje [raport wznowienia z 2026-11-29](reports/lesson9_resume_20261129.pl.md).
 GitHub Actions nie został jeszcze uruchomiony dla tych lokalnych zmian.
+
+## Zajęcia 10 — etap 1: modele syntetyczne
+
+Przygotowanie dwóch wersji blue/green w nowych workspace i rejestrach SQLite:
+
+```powershell
+uv run --locked python -B -m scripts.prepare_lesson10
+```
+
+Polecenie korzysta wyłącznie z syntetycznego fixture, zachowuje historyczne
+zasoby i nie uruchamia usług ani promocji. Instrukcja odtworzenia, zewnętrzna
+kotwica SHA-256 i ograniczenia: [etap 1 zajęć 10](docs/LESSON10_STAGE1.pl.md).
+Znane podatności nadal blokują publikację obrazu Docker.
+
+## Zajęcia 10 — kolejne etapy i stan prac
+
+Lokalny demonstrator obejmuje [dwa sloty](docs/LESSON10_STAGE2.pl.md),
+[shadow](docs/LESSON10_STAGE3.pl.md),
+[kontrolowaną promocję](docs/LESSON10_STAGE4.pl.md) oraz
+[monitor awarii i automatyczny rollback](docs/LESSON10_STAGE5.pl.md).
+Rollback ma test integracyjny z rzeczywistymi modelami i API w ASGI;
+nie jest to nowy dowód wdrożenia Docker ani zielonego zdalnego CI.
+Zagrożenia, ryzyka i reakcję opisują
+[model zagrożeń](docs/THREAT_MODEL.pl.md),
+[rejestr ryzyk](docs/RISK_REGISTER.pl.md) i [runbook](docs/RUNBOOK.pl.md).
+
+Wyniki i mapa pozostałych wymagań:
+[raport etapu 5](reports/lesson10_stage5.pl.md).
+Monitoring i kontrolowany retraining opisano poniżej. Pomiar SLO konkretnego
+obrazu opisuje raport gotowości. Dodano automatyczne dostarczanie do nietrwałego
+demo po publikacji zatwierdzonego digesta; jego zdalny przebieg wymaga jeszcze potwierdzenia.
+poziom 4,5/5,0 nie jest jeszcze ukończony.
+
+## Zajęcia 11 — monitoring
+
+API udostępnia `/metrics` i bezpieczne ślady OpenTelemetry. Raporty obejmują
+system, dane, jakość po otrzymaniu etykiet i wynik rankingu top 10%.
+Prometheus ma histogram p95/p99 i alerty błędów, niedostępności oraz dryfu
+w dwóch kolejnych oknach. Bez etykiet jakość pozostaje niedostępna.
+
+[Instrukcja, progi i odtworzenie](docs/MONITORING.pl.md),
+[wyniki i ograniczenia](reports/lesson11_monitoring.pl.md).
+Ocenę dryfu/proxy quality i CT opisano poniżej. Rzeczywisty pomiar SLO 99%/30 min
+oraz wyniki rozszerzenia Microsoft RAG opisuje raport gotowości.
+
+## Zajęcia 12 — dryf i kontrolowany cykl życia
+
+Dodano ocenę zamrożonego replay bez treningu/wyboru modelu, porównanie
+oszacowanego AP z etykietami oraz podgrupy wieku/wykształcenia z niepewnością.
+Średni błąd proxy AP wyniósł około 0,199 — nie jest ono bramką promocji.
+
+Osobny, odtwarzalny demonstrator CT reaguje na nowe dane syntetyczne,
+sprawdza role/hash/etykiety/chronologię, trenuje challengera i porównuje obie
+wersje na tym samym oknie. MLflow, skops, shadow 200 par, smoke API,
+blokady regresji i wycofanie aktywacji są objęte testami. Istniejące dane,
+holdouty i rejestry nie są nadpisywane.
+
+[Instrukcja i bramki](docs/LESSON12.pl.md),
+[wyniki i ograniczenia](reports/lesson12_lifecycle.pl.md).
+Jest to lokalny staging przez rzeczywiste aplikacje ASGI; nie wykonano
+publikacji ani wdrożenia nowego obrazu do działającego demo Docker.
+
+Od 2026-12-14 `lifecycle_checks` wymaga w CI świeżej kwalifikacji i pięciu
+scenariuszy CT, zanim publikacja obrazu będzie dozwolona. Zwykły `git push`
+publikuje kod i uruchamia CI, w tym budowy testowe i syntetyczne scenariusze CT;
+nie publikuje obrazu Docker ani nie wykonuje dostarczenia przez job `publish`.
+Publikacja obrazu wymaga osobnego ręcznego `workflow_dispatch` z `publish=true`,
+gałęzi `main` oraz sukcesu wszystkich siedmiu bramek. Dopiero ten job, po
+wysłaniu sprawdzonego obrazu do GHCR, uruchamia nietrwałe demo API na runnerze
+z tym samym digestem i nowym modelem syntetycznym. Nie jest to podmiana aktywnych
+usług. Staging Git, każdy commit, push kodu, uruchomienie Actions i publikacja
+obrazu wymagają odpowiednich osobnych zgód; opis workflow nie jest taką zgodą.
+Lokalne testy, odtworzone decyzje oraz pozostałe warunki opisuje
+[raport kontynuacji](reports/coursework_20261214.pl.md).
+
+## Rozszerzenie RAG i przegląd gotowości
+
+Osobny asystent dokumentacji korzysta z Microsoft Agent Framework, lokalnych
+Ollama i Qdrant. Źródła mają jawną listę, hashe i kontrolę dostępu w retrieverze;
+odpowiedź zawiera sprawdzone cytaty. Instrukcja i ograniczenia:
+[karta RAG](docs/RAG_MODEL_CARD.pl.md).
+
+Przejście do zajęć 13 wymaga zamknięcia bramek bezpieczeństwa, odtworzenia,
+SLO i jakości RAG. [Raport projektu](docs/PROJECT_REPORT.pl.md) rozróżnia
+zaimplementowane funkcje, rzeczywiste pomiary oraz pozostałe braki.
