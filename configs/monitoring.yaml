@@ -1,0 +1,6 @@
+minimum_records: 50
+minimum_labels: 50
+age_psi_threshold: 0.2
+category_distance_threshold: 0.2
+drift_fraction_threshold: 0.3
+maximum_window_gap_seconds: 900

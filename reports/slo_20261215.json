@@ -1,0 +1,36 @@
+{
+  "api_url": "http://127.0.0.1:8033",
+  "availability": 1.0,
+  "client_p95_seconds": 0.046999999998661224,
+  "duration_seconds": 1800.0,
+  "error_budget_requests": 18,
+  "failed": 0,
+  "project": "bank-slo-e2f2c68e984f",
+  "prometheus_url": "http://127.0.0.1:9093",
+  "requests": 1800,
+  "server_promql_p95_seconds": 0.02296096187980412,
+  "status": "PASS",
+  "success": 1800,
+  "targets": {
+    "availability": 0.99,
+    "minimum_requests": 1500,
+    "minimum_seconds": 1800,
+    "p95_seconds": 0.5
+  },
+  "api_image": "sha256:461886eaf6866ba469c31d4c05254f15e91b81882caaf206a475134ceaf610cb",
+  "receipt_sha256": "910220d1bbec82665d938f512f242cf4444a085bfe79a2801391f0d60e13ee03",
+  "profile": {
+    "clients": 1,
+    "interval_seconds": 1,
+    "records_per_request": 1,
+    "synthetic_only": true
+  },
+  "source_sha256": {
+    "scripts/measure_slo.py": "b8580f076a969eac3cae06540e6f23aac10ea7b1b45ca9ba759c00be6133c04d",
+    "src/features/build.py": "72438cd19af8b74f1d8dfe727c2811155ce4c0c11b40dc8bddedb932231694a6",
+    "src/observability.py": "400cf88bb5e5cd6e68232265dadba3e9e087e18b053736ce5c89909e3e95ad42",
+    "src/serving.py": "45324b7730e9a97cb3bba258b795dfb3fbfd3f71db1338fe87b37516b6c3db41"
+  },
+  "production": false,
+  "security_accepted": false
+}

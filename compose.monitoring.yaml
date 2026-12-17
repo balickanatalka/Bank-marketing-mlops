@@ -1,0 +1,56 @@
+services:
+  api:
+    image: ${BANK_MONITORING_API_IMAGE:?Set a local monitoring image}
+    pull_policy: never
+    ports: ['127.0.0.1:8011:8000']
+    environment:
+      MLFLOW_DISABLE_TELEMETRY: 'true'
+      BANK_MARKETING_SERVING_BUNDLE: /model
+      BANK_MARKETING_SERVING_RECEIPT_SHA256: ${BANK_MONITORING_RECEIPT_SHA256:?Set a verified receipt hash}
+      BANK_MARKETING_MONITORING_REPORT: /monitor/report.json
+    volumes:
+      - type: bind
+        source: ${BANK_MONITORING_BUNDLE:?Set an exported bundle directory}
+        target: /model
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${BANK_MONITORING_REPORT_DIR:?Set the aggregate report directory}
+        target: /monitor
+        read_only: true
+        bind: {create_host_path: false}
+    networks: [monitoring]
+    read_only: true
+    tmpfs: ['/tmp:size=128m,mode=1777']
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true
+    logging:
+      driver: json-file
+      options: {max-size: 5m, max-file: '3'}
+  prometheus:
+    image: ${BANK_MONITORING_PROMETHEUS_IMAGE:?Set a verified Prometheus image digest}
+    pull_policy: never
+    user: '65534:65534'
+    command:
+      - --config.file=/etc/prometheus/prometheus.yaml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=24h
+      - --storage.tsdb.retention.size=128MB
+    ports: ['127.0.0.1:9091:9090']
+    volumes:
+      - type: bind
+        source: ./configs/prometheus
+        target: /etc/prometheus
+        read_only: true
+    tmpfs: ['/prometheus:size=256m,uid=65534,gid=65534']
+    networks: [monitoring]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging:
+      driver: json-file
+      options: {max-size: 5m, max-file: '3'}
+networks:
+  monitoring:
+    driver: bridge

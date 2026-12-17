@@ -1,0 +1,80 @@
+groups:
+  - name: bank-monitoring
+    rules:
+      - record: bank:prediction_latency_p95_seconds:5m
+        expr: histogram_quantile(0.95, sum by (job, le) (rate(bank_http_request_duration_seconds_bucket{route="/v1/predict",method="POST"}[5m])))
+      - record: bank:prediction_latency_p99_seconds:5m
+        expr: histogram_quantile(0.99, sum by (job, le) (rate(bank_http_request_duration_seconds_bucket{route="/v1/predict",method="POST"}[5m])))
+      - alert: BankPredictionErrors
+        expr: |
+          (sum by (job) (rate(bank_http_requests_total{route="/v1/predict",method="POST",status=~"5.."}[5m]))
+          / sum by (job) (rate(bank_http_requests_total{route="/v1/predict",method="POST"}[5m])) > 0.02)
+          and (sum by (job) (increase(bank_http_requests_total{route="/v1/predict",method="POST"}[5m])) >= 50)
+        for: 5m
+        labels:
+          severity: warning
+          owner: project-author
+        annotations:
+          summary: Prediction 5xx exceeds 2 percent for 5 minutes with at least 50 requests
+      - alert: BankDataDrift
+        expr: |
+          (bank_window_drift_streak >= 2)
+          and (bank_window_records >= 50)
+          and (bank_window_drift_fraction > 0.3)
+          and (bank_window_report_valid == 1)
+          and (bank_window_age_seconds <= 900)
+        labels:
+          severity: warning
+          owner: project-author
+        annotations:
+          summary: Data drift in two consecutive complete windows; inspect labels before any retraining
+      - alert: BankAPIUnavailable
+        expr: up{job="bank-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          owner: project-author
+        annotations:
+          summary: Monitoring cannot reach the API; inspect process and readiness
+  - name: bank-rag-monitoring
+    rules:
+      - record: bank:rag_latency_p95_seconds:5m
+        expr: histogram_quantile(0.95, sum by (job, le) (rate(bank_rag_request_duration_seconds_bucket{route="/api/v1/ask"}[5m])))
+      - alert: BankRAGUnavailable
+        expr: up{job="bank-rag"} == 0
+        for: 1m
+        labels: {severity: critical, owner: project-author}
+        annotations:
+          summary: Monitoring cannot reach RAG; inspect its process and localhost configuration
+      - alert: BankRAGDependencyUnavailable
+        expr: bank_rag_dependency_up{job="bank-rag"} == 0
+        for: 1m
+        labels: {severity: warning, owner: project-author}
+        annotations:
+          summary: RAG dependency or pinned index/model is unavailable; inspect readiness
+      - alert: BankRAGSlow
+        expr: |
+          (bank:rag_latency_p95_seconds:5m > 30)
+          and (sum by (job) (increase(bank_rag_http_requests_total{route="/api/v1/ask"}[5m])) >= 20)
+        for: 5m
+        labels: {severity: warning, owner: project-author}
+        annotations:
+          summary: RAG p95 exceeds its 30 second budget under sufficient traffic
+      - alert: BankRAGErrors
+        expr: |
+          (sum by (job) (rate(bank_rag_http_requests_total{route="/api/v1/ask",status=~"5.."}[5m]))
+          / sum by (job) (rate(bank_rag_http_requests_total{route="/api/v1/ask"}[5m])) > 0.02)
+          and (sum by (job) (increase(bank_rag_http_requests_total{route="/api/v1/ask"}[5m])) >= 20)
+        for: 5m
+        labels: {severity: warning, owner: project-author}
+        annotations:
+          summary: RAG 5xx exceeds 2 percent for 5 minutes with at least 20 requests
+      - alert: BankRAGAbstentionSpike
+        expr: |
+          (sum by (job) (rate(bank_rag_answers_total{outcome="abstained"}[5m]))
+          / sum by (job) (rate(bank_rag_answers_total{outcome=~"answered|abstained"}[5m])) > 0.5)
+          and (sum by (job) (increase(bank_rag_answers_total{outcome=~"answered|abstained"}[5m])) >= 20)
+        for: 10m
+        labels: {severity: warning, owner: project-author}
+        annotations:
+          summary: RAG abstains above 50 percent; inspect sources and query mix without relaxing safety gates

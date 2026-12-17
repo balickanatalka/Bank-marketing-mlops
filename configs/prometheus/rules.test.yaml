@@ -1,0 +1,170 @@
+rule_files:
+  - rules.yaml
+evaluation_interval: 1m
+
+tests:
+  - name: Sustained failures fire only after the full duration
+    interval: 1m
+    input_series:
+      - series: 'bank_http_requests_total{job="bank-api",route="/v1/predict",method="POST",status="200"}'
+        values: '0+97x10'
+      - series: 'bank_http_requests_total{job="bank-api",route="/v1/predict",method="POST",status="503"}'
+        values: '0+3x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: BankPredictionErrors
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: BankPredictionErrors
+        exp_alerts:
+          - exp_labels: {job: bank-api, severity: warning, owner: project-author}
+            exp_annotations:
+              summary: Prediction 5xx exceeds 2 percent for 5 minutes with at least 50 requests
+  - name: Small traffic cannot qualify a percentage alert
+    interval: 1m
+    input_series:
+      - series: 'bank_http_requests_total{job="bank-api",route="/v1/predict",method="POST",status="503"}'
+        values: '0+1x10'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: BankPredictionErrors
+        exp_alerts: []
+  - name: A single drifting window is insufficient
+    interval: 1m
+    input_series:
+      - series: 'bank_window_drift_streak{job="bank-api"}'
+        values: '0 1 1 2 2'
+      - series: 'bank_window_records{job="bank-api"}'
+        values: '100+0x4'
+      - series: 'bank_window_drift_fraction{job="bank-api"}'
+        values: '0.75+0x4'
+      - series: 'bank_window_report_valid{job="bank-api"}'
+        values: '1+0x4'
+      - series: 'bank_window_age_seconds{job="bank-api"}'
+        values: '0+0x4'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: BankDataDrift
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: BankDataDrift
+        exp_alerts:
+          - exp_labels: {job: bank-api, severity: warning, owner: project-author}
+            exp_annotations:
+              summary: Data drift in two consecutive complete windows; inspect labels before any retraining
+  - name: An unreachable process fires after one minute
+    interval: 1m
+    input_series:
+      - series: 'up{job="bank-api"}'
+        values: '0+0x4'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: BankAPIUnavailable
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: BankAPIUnavailable
+        exp_alerts:
+          - exp_labels: {job: bank-api, severity: critical, owner: project-author}
+            exp_annotations:
+              summary: Monitoring cannot reach the API; inspect process and readiness
+  - name: RAG scrape failure is distinct from its dependencies
+    interval: 1m
+    input_series:
+      - series: 'up{job="bank-rag"}'
+        values: '0+0x3'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: BankRAGUnavailable
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: BankRAGUnavailable
+        exp_alerts:
+          - exp_labels: {job: bank-rag, severity: critical, owner: project-author}
+            exp_annotations:
+              summary: Monitoring cannot reach RAG; inspect its process and localhost configuration
+  - name: Reachable RAG still reports an unavailable Qdrant
+    interval: 1m
+    input_series:
+      - series: 'bank_rag_dependency_up{job="bank-rag",dependency="qdrant"}'
+        values: '0+0x3'
+      - series: 'bank_rag_dependency_up{job="bank-rag",dependency="ollama"}'
+        values: '1+0x3'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: BankRAGDependencyUnavailable
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: BankRAGDependencyUnavailable
+        exp_alerts:
+          - exp_labels: {job: bank-rag, dependency: qdrant, severity: warning, owner: project-author}
+            exp_annotations:
+              summary: RAG dependency or pinned index/model is unavailable; inspect readiness
+  - name: RAG latency budget needs sustained traffic
+    interval: 1m
+    input_series:
+      - series: 'bank_rag_request_duration_seconds_bucket{job="bank-rag",route="/api/v1/ask",le="30"}'
+        values: '0+0x12'
+      - series: 'bank_rag_request_duration_seconds_bucket{job="bank-rag",route="/api/v1/ask",le="60"}'
+        values: '0+100x12'
+      - series: 'bank_rag_request_duration_seconds_bucket{job="bank-rag",route="/api/v1/ask",le="+Inf"}'
+        values: '0+100x12'
+      - series: 'bank_rag_http_requests_total{job="bank-rag",route="/api/v1/ask",method="POST",status="200"}'
+        values: '0+100x12'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: BankRAGSlow
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: BankRAGSlow
+        exp_alerts:
+          - exp_labels: {job: bank-rag, severity: warning, owner: project-author}
+            exp_annotations:
+              summary: RAG p95 exceeds its 30 second budget under sufficient traffic
+  - name: RAG 5xx triggers independently of safe abstentions
+    interval: 1m
+    input_series:
+      - series: 'bank_rag_http_requests_total{job="bank-rag",route="/api/v1/ask",method="POST",status="200"}'
+        values: '0+97x12'
+      - series: 'bank_rag_http_requests_total{job="bank-rag",route="/api/v1/ask",method="POST",status="503"}'
+        values: '0+3x12'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: BankRAGErrors
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: BankRAGErrors
+        exp_alerts:
+          - exp_labels: {job: bank-rag, severity: warning, owner: project-author}
+            exp_annotations:
+              summary: RAG 5xx exceeds 2 percent for 5 minutes with at least 20 requests
+  - name: Abstention spike is a warning without weakening refusal policy
+    interval: 1m
+    input_series:
+      - series: 'bank_rag_answers_total{job="bank-rag",outcome="answered"}'
+        values: '0+10x15'
+      - series: 'bank_rag_answers_total{job="bank-rag",outcome="abstained"}'
+        values: '0+90x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: BankRAGAbstentionSpike
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: BankRAGAbstentionSpike
+        exp_alerts:
+          - exp_labels: {job: bank-rag, severity: warning, owner: project-author}
+            exp_annotations:
+              summary: RAG abstains above 50 percent; inspect sources and query mix without relaxing safety gates
+  - name: Tiny traffic does not prove a RAG error rate or abstention spike
+    interval: 1m
+    input_series:
+      - series: 'bank_rag_http_requests_total{job="bank-rag",route="/api/v1/ask",method="POST",status="503"}'
+        values: '0+1x15'
+      - series: 'bank_rag_answers_total{job="bank-rag",outcome="abstained"}'
+        values: '0+1x15'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: BankRAGErrors
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: BankRAGAbstentionSpike
+        exp_alerts: []
