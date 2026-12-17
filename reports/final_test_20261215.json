@@ -1,0 +1,34 @@
+{
+  "code_git_sha": "bc27e679613430aeaa87a6c012a304b374aa7453",
+  "dummy_metrics": {
+    "accuracy": 0.9317629917435648,
+    "average_precision": 0.06823700825643517,
+    "brier_score": 0.06823700825643517,
+    "lift_at_10_percent": null,
+    "macro_f1": 0.48233815210559394,
+    "precision_yes": 0.0,
+    "recall_yes": 0.0,
+    "roc_auc": 0.5
+  },
+  "final_csv_sha256": "4d0531db6ebce1eaaf1445d6dbee60176df28b31ec5d0e4ae9586fae6117ea17",
+  "freeze_sha256": "42e90a0e84b09508b6f00db40fbbd56edd7898a380038f4e5ccf8155f6462140",
+  "metrics": {
+    "accuracy": 0.9276347741622146,
+    "average_precision": 0.10878736319694036,
+    "brier_score": 0.06795058224489758,
+    "lift_at_10_percent": 1.8184793620282098,
+    "macro_f1": 0.5350362297424892,
+    "precision_yes": 0.33962264150943394,
+    "recall_yes": 0.06405693950177936,
+    "roc_auc": 0.5837736517538075
+  },
+  "model_name": "bank-marketing-final-candidate",
+  "model_version": "1",
+  "promotion_permitted": false,
+  "raw_sha256": "74adfc578bf77a7ff4bb1ba4a9f8709d9e3c6907342959c2c8416847e0afb4d8",
+  "receipt_sha256": "910220d1bbec82665d938f512f242cf4444a085bfe79a2801391f0d60e13ee03",
+  "rows": 4118,
+  "selection_permitted": false,
+  "source_run_id": "d49fa614fa18411d9fa547eda77cd305",
+  "status": "REPORT_ONLY"
+}

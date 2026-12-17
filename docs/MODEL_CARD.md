@@ -9,6 +9,19 @@ Generated from verified registry lineage by `src/model_card.py`.
 Status: validation candidate, not deployed. Registration does not imply promotion.
 No champion is assigned by the preparation command. No production readiness claim.
 
+## Polskie streszczenie
+
+Model logistyczny służy wyłącznie badaniu rankingu przed kontaktem, nie decyzjom
+o klientach. Dane UCI Bank Marketing obejmują maj 2008–listopad 2010;
+historyczna populacja i zmiana rozkładu ograniczają wiarygodność na nowych danych.
+SHA-256 danych additional-full: `74adfc578bf77a7ff4bb1ba4a9f8709d9e3c6907342959c2c8416847e0afb4d8`.
+AP na validation wynosi 0.185046394, Dummy 0.128520557;
+recall yes przy progu 0.5 wynosi 0.008816121.
+Pipeline dopasowuje transformacje tylko na train; duration i y są wykluczone.
+pdays=999 oznacza brak poprzedniego kontaktu. Niski recall, brak identyfikatora
+klienta i niepewna dostępność historycznych cech wykluczają deklarację gotowości
+produkcyjnej. To karta historycznego kandydata walidacyjnego, nie raport final_test.
+
 ## Purpose and data
 
 Academic investigation of pre-contact ranking for UCI Bank Marketing, target y=yes.
@@ -64,6 +77,7 @@ Champion/challenger aliases, quality gates, version loading and rollback:
 
 ## Limitations and known failure modes
 
+Historical data from May 2008 to November 2010 limits reliability for today's clients.
 One historical validation period, repeated comparisons, severe class imbalance,
 missing client identifiers, uncertain feature availability and temporal shift.
 Low recall at 0.5 misses most positives; class-weighted models trade false positives
@@ -74,4 +88,5 @@ Hashes require a trusted local store; they are not cryptographic signatures.
 Only trusted source joblib files may be loaded. The packaged skops model explicitly
 trusts the existing history_features function. No arbitrary uploaded models are accepted.
 
-No production version, deployment, final-test result or Microsoft RAG exists.
+This historical validation card does not claim production deployment or a final-test result.
+The separate API, monitoring and Microsoft RAG implementations are documented in README.
