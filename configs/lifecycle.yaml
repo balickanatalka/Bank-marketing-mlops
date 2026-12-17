@@ -1,0 +1,16 @@
+seed: 42
+minimum_training_records: 200
+minimum_evaluation_records: 100
+minimum_class_records: 10
+minimum_shadow_records: 200
+maximum_p95_seconds: 0.5
+maximum_latency_ratio: 1.25
+latency_noise_seconds: 0.005
+maximum_ap_drop: 0.0
+decision_threshold: 0.5
+challenger_c: 0.5
+proxy_bins: 10
+proxy_draws: 256
+subgroup_minimum_records: 50
+subgroup_minimum_class_records: 10
+bootstrap_draws: 200
