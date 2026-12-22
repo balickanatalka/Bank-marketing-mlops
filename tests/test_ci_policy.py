@@ -156,6 +156,34 @@ def test_unsafe_configuration_changes_are_rejected(mutation):
         validate_policy(workflow, action)
 
 
+@pytest.mark.parametrize("job", ["security_dev", "security_runtime"])
+def test_audit_rejects_filtered_dependency_exports(job):
+    workflow, action = documents()
+    export = next(s for s in workflow["jobs"][job]["steps"] if "uv export" in s.get("run", ""))
+    export["run"] += " --no-emit-package example"
+    with pytest.raises(ValueError):
+        validate_policy(workflow, action)
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("input", "unrelated.tar"),
+        ("version", "latest"),
+        ("format", "table"),
+        ("output", "unrelated.json"),
+    ],
+)
+def test_trivy_requires_the_candidate_archive_and_raw_report(key, value):
+    workflow, action = documents()
+    trivy = next(
+        s for s in action["runs"]["steps"] if s.get("uses", "").startswith("aquasecurity/")
+    )
+    trivy["with"][key] = value
+    with pytest.raises(ValueError):
+        validate_policy(workflow, action)
+
+
 @pytest.mark.parametrize(
     "mutation",
     [

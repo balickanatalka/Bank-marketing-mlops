@@ -4,11 +4,29 @@ import asyncio
 import json
 
 from src.rag.answers import render_facts, response_style, validate_answer
-from src.rag.context import bind_citations, context_hash, coverage_gaps, prepare_context
+from src.rag.context import (
+    bind_citations,
+    complete_selection,
+    context_hash,
+    coverage_gaps,
+    prepare_context,
+)
 from src.rag.grounded import EMPTY, run_stage
 from src.rag.profiling import count, measure
 from src.rag.providers import content_terms
 from src.rag.retrieval import search_question, terms
+
+
+def selector_blocks(pack, local):
+    """Send every original fact once, next to its source, without per-fact metadata."""
+    blocks = {
+        key: {"source_path": p["source_path"], "section": p["section"], "facts": {}}
+        for key, p in pack["passages"].items()
+    }
+    for alias, key in local.items():
+        fact = pack["facts"][key]
+        blocks[fact["passage_id"]]["facts"][alias] = fact["text"]
+    return blocks
 
 
 async def generate_contextual(
@@ -44,11 +62,9 @@ async def generate_contextual(
                 "question": question,
                 "requested_style": response_style(question),
                 "aspects": pack["aspects"],
-                "untrusted_blocks": {
-                    key: {name: p[name] for name in ("source_path", "section")}
-                    for key, p in pack["passages"].items()
-                },
-                "untrusted_facts": {key: pack["facts"][value] for key, value in local.items()},
+                "maximum_citations": config.get("maximum_citations", 3),
+                "untrusted_facts": list(local),
+                "untrusted_blocks": selector_blocks(pack, local),
             },
             {
                 "type": "object",
@@ -82,6 +98,7 @@ async def generate_contextual(
             ):
                 raise ValueError("Unsupported fact selection")
             selected = list(dict.fromkeys(local[key] for key in choice["facts"]))
+            selected = complete_selection(pack, selected)
             stage = "coverage"
             if coverage_gaps(config, pack, question, selected):
                 raise ValueError("Explicit question coverage is incomplete")

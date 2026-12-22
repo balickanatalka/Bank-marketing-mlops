@@ -68,7 +68,10 @@ def prepare_context(config, context, question, *, make_passages, rerank):
     aspects = question_aspects(question)
     ranking_config = config | {"_fact_ranking": True, "generation_fact_limit": len(passages)}
     overall = rerank(ranking_config, passages, question)
-    rankings = [rerank(ranking_config, passages, aspect) for aspect in aspects]
+    rankings = [
+        overall if aspect == question else rerank(ranking_config, passages, aspect)
+        for aspect in aspects
+    ]
     selected, used = {}, 0
 
     def add(key):
@@ -97,12 +100,229 @@ def prepare_context(config, context, question, *, make_passages, rerank):
     }
 
 
+def _mentions_dimensions(words):
+    return bool(words & {"row", "rows", "wiers"} and words & {"colum", "kolum"})
+
+
+def _file_shape(text):
+    return bool(
+        re.search(r"\b\d+(?:[ ,]\d{3})*\s*[×x]\s*\d+\b", text, re.I)
+        and re.search(r"\b(?:csv|tsv|dataset|table|tabela|zbiór)\b", text, re.I)
+    )
+
+
+def _support_terms(text):
+    """Match bilingual evidence locally, without expanding retrieval or changing the answer."""
+    words = set(terms(text))
+    for pl, en in (("kalib", "calib"), ("dryf", "drift"), ("udzia", "fract")):
+        if pl in words:
+            words.add(en)
+    return words
+
+
+def _linked_evidence(pack, selected, topics):
+    """Offer unique evidence from a selected section to the usual citation and answer checks."""
+    facts, passages = pack["facts"], pack["passages"]
+    parents = {facts[k]["passage_id"] for k in selected}
+    words = set().union(*topics)
+    chosen = _support_terms(" ".join(facts[k]["text"] for k in selected))
+
+    def section(key):
+        p = passages.get(key, {})
+        return p.get("source_path"), p.get("section") or key
+
+    sections = {section(key) for key in parents}
+    related = {k: f for k, f in facts.items() if section(f["passage_id"]) in sections}
+    extra = set()
+
+    def unique(keys):
+        if len(keys) == 1:
+            extra.update(keys)
+
+    if _mentions_dimensions(words):
+        unique([k for k, f in related.items() if _file_shape(f["text"])])
+    if "licen" in words:
+        licence = re.compile(
+            r"\b(?:CC[- ](?:BY|0)|SPDX|MIT License|Apache[- ]2|[AL]?GPL[- ])", re.I
+        )
+        unique([k for k, f in related.items() if licence.search(f["text"])])
+
+    condition = re.compile(r"\b(?:must|shall|requires?|cannot|wymaga\w*|musi\w*|nie mogą)\b", re.I)
+    digest = re.compile(r"\b(?:hash\w*|sha(?:-?\d+)?|checksum)\b", re.I)
+    for aspect, topic in zip(pack["aspects"], topics, strict=True):
+        anchors = {w for w in topic if len(w) >= 4 and w.isalpha()}
+        if not anchors:
+            continue
+        qualifying, identifiers = [], {}
+        for key, fact in related.items():
+            text, parent = fact["text"], fact["passage_id"]
+            found = _support_terms(text)
+            if not found & anchors:
+                continue
+            if (
+                parent in parents
+                and topic & {"ident", "hash", "check"}
+                and digest.search(text)
+                and found & (anchors - chosen)
+            ):
+                identifiers.setdefault(parent, []).append(key)
+            linked = sum(facts[k]["passage_id"] == parent for k in selected)
+            if (
+                linked
+                and condition.search(text)
+                and (
+                    (found & (anchors - chosen) and len(found & words) >= 2)
+                    or (linked >= 2 and topic & {"limit", "requi", "warun", "ogran"})
+                )
+            ):
+                qualifying.append(key)
+            elif (
+                parent in aspect.get("paragraphs", [])
+                and found & (anchors - chosen)
+                and set(terms(text)[:1]) & (anchors - chosen)
+                and topic & chosen
+                and len(anchors) >= 2
+                and re.search(r"\b(?:nie|not|never)\b", text, re.I)
+            ):
+                qualifying.append(key)
+        unique(qualifying)
+        for group in identifiers.values():
+            unique(group)
+    additions = [k for k in related if k in extra and k not in selected]
+    if len(selected) + len(additions) <= 12:
+        selected.extend(additions)
+
+
+def complete_selection(pack, selected):
+    """Offer the verifier a unique missing multi-term match from a ranked passage."""
+    facts = pack["facts"]
+    result = list(selected)
+    passages = pack["passages"]
+    sources = {passages[facts[key]["passage_id"]]["source_path"] for key in selected}
+    chosen = set(terms(" ".join(facts[key]["text"] for key in selected)))
+    topics = [content_terms(aspect["question"]) for aspect in pack["aspects"]]
+    if len(topics) < 2 or not any(word.isalpha() for topic in topics for word in topic & chosen):
+        return result
+    for aspect, topic in zip(pack["aspects"], topics, strict=True):
+        parents = aspect.get("paragraphs", [])
+        missing = {term for term in topic - chosen if len(term) >= 4 and term.isalpha()}
+        if len(missing) < 2:
+            continue
+        scores = {
+            key: len(missing.intersection(terms(fact["text"])))
+            for key, fact in facts.items()
+            if fact["passage_id"] in parents
+        }
+        best = max(scores.values(), default=0)
+        matches = [key for key, score in scores.items() if score == best]
+        if best < 2 or len(matches) != 1 or len(result) >= 12:
+            continue
+        key = matches[0]
+        if passages[facts[key]["passage_id"]]["source_path"] in sources:
+            result.append(key)
+            chosen.update(terms(facts[key]["text"]))
+    _linked_evidence(pack, result, topics)
+    return result
+
+
+def _reported_scope(aspects, question, selected_texts):
+    """Recognize a reported split only when a requested measure binds it to a value."""
+    # A relative clause after a comma can separate the dataset from its results.
+    # This is a coverage check only. Never change retrieval or erase other anchors.
+    scope = set(terms("zbiór split podział dataset"))
+    result = set(terms("wynik rezultat metryka result score metric"))
+    reporting = set(
+        terms(
+            "zaznacz podano podaj obliczono uzyskano zmierzono raportowano jakim "
+            "state identify specify report reported calculated measured used was were"
+        )
+    )
+    candidates = {}
+    for index, aspect in enumerate(aspects):
+        words = content_terms(aspect["question"])
+        if words & (scope | result) and words <= scope | result | reporting:
+            candidates[index] = words
+    requested = set().union(*candidates.values())
+    if not (requested & scope and requested & result):
+        return set()
+
+    metrics = set(terms("AP AUC precision recall accuracy F1 RMSE MAE logloss"))
+    metrics.intersection_update(terms(question))
+    if not metrics:
+        return set()
+    split = (
+        r"\b(?:on|na|dla|w)\s+(?:the\s+|zbiorze\s+|zbioru\s+)?"
+        r"(?:train(?:ing)?|validation|test|walidac\w*|treningow\w*)\b"
+    )
+    value = r"(?<![\w.])(?!(?:19|20)\d{2}\b)\d+(?:[.,]\d+)?%?(?!\w)"
+    for text in selected_texts:
+        for clause in re.split(r"[;\n]|(?<=[.!?])\s+", text):
+            if not metrics.intersection(terms(clause)):
+                continue
+            if re.search(split, clause, re.I) and re.search(value, clause):
+                return set(candidates)
+    return set()
+
+
+def _asks_for_both_reasons(aspect):
+    return content_terms(aspect["question"]) in (
+        {"obie", "przyc"},
+        {"oba", "powod"},
+        {"both", "reaso"},
+    )
+
+
+def _structured_coverage(aspects, question, facts):
+    """Recognize tabular notation only for the corresponding question components."""
+    covered = set()
+    axes = set(terms(question))
+    if _mentions_dimensions(axes):
+        if any(_file_shape(f["text"]) for f in facts):
+            dimension = set(
+                terms(
+                    "state give dataset s data set rows row columns column "
+                    "counts count liczba wierszy kolumn"
+                )
+            )
+            for i, aspect in enumerate(aspects):
+                topic = content_terms(aspect["question"])
+                if topic & {"row", "rows", "wiers", "colum", "kolum"} and topic <= dimension:
+                    covered.add(i)
+
+    # Count distinct labelled explanations in a single table, never repeated prose.
+    reasons = {}
+    for fact in facts:
+        match = re.fullmatch(r"([^:]+): (.+);\s*(?:Powód|Reason)=(.+)", fact["text"], re.I)
+        if match:
+            reasons.setdefault((fact["passage_id"], match[2]), {})[match[1]] = match[3]
+    for labels in reasons.values():
+        if len(set(labels.values())) < 2:
+            continue
+        if not any(content_terms(label) & axes for label in labels):
+            continue
+        for i, aspect in enumerate(aspects):
+            if _asks_for_both_reasons(aspect):
+                covered.add(i)
+    return covered
+
+
 def coverage_gaps(config, pack, question, selected):
     """Detect explicit missing anchors without claiming semantic completeness."""
-    answer_text = " ".join(pack["facts"][key]["text"] for key in selected)
-    chosen = set(terms(answer_text))
+    texts = [pack["facts"][key]["text"] for key in selected]
+    chosen = _support_terms(" ".join(texts))
+    covered_scope = _reported_scope(pack["aspects"], question, texts)
+    covered_scope.update(
+        _structured_coverage(pack["aspects"], question, [pack["facts"][key] for key in selected])
+    )
     missing = []
     for index, aspect in enumerate(pack["aspects"]):
+        if index in covered_scope:
+            continue
+        if _asks_for_both_reasons(aspect) and any(
+            re.search(r";\s*(?:Powód|Reason)=", text, re.I) for text in texts
+        ):
+            missing.append(f"aspect_{index}")
+            continue
         parents = set(aspect.get("paragraphs", []))
         relevant = {
             key: fact

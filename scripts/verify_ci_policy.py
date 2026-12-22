@@ -35,7 +35,8 @@ CYCLONEDX_CONDITION = (
     "${{ always() && inputs.scan-security == 'true' && steps.build.outcome == 'success' "
     "&& steps.verify_image.outcome == 'success' && steps.syft.outcome == 'success' }}"
 )
-OCI_SOURCE = "oci-archive:${{ env.BANK_CI_EVIDENCE_DIR }}/image.oci.tar"
+OCI_ARCHIVE = "${{ env.BANK_CI_EVIDENCE_DIR }}/image.oci.tar"
+OCI_SOURCE = "oci-archive:" + OCI_ARCHIVE
 IMAGE_ACTION = "./.github/actions/check-image"
 LIFECYCLE_CHECK = (
     "uv run --locked python -B -m scripts.check_lesson12 --output artifacts/lesson12/ci-checks"
@@ -222,24 +223,21 @@ def validate_policy(workflow: dict, action: dict) -> None:
             image_step(jobs[name])["with"]["scan-security"] == mode, "Incorrect candidate scan mode"
         )
 
-    for name, export_flag, other_flag in [
-        ("security_dev", "--all-groups", "--no-dev"),
-        ("security_runtime", "--no-dev", "--all-groups"),
+    for name, profile in [
+        ("security_dev", "--all-groups --all-extras"),
+        ("security_runtime", "--no-dev"),
     ]:
         steps = jobs[name]["steps"]
         exports = [s for s in steps if "uv export" in s.get("run", "")]
         audits = [s for s in steps if "pip-audit --strict" in s.get("run", "")]
         require(len(exports) == len(audits) == 1, "Missing dependency export or strict audit")
         require("if" not in exports[0] and "if" not in audits[0], "Audit may not be skipped")
-        require(
-            export_flag in exports[0]["run"] and other_flag not in exports[0]["run"],
-            "Wrong dependency profile",
-        )
-        require("--locked" in exports[0]["run"], "Dependency export must use the lock")
-        if name == "security_dev":
-            require("--all-extras" in exports[0]["run"], "Audit must include optional providers")
-        require("--output" in audits[0]["run"], "Raw dependency audit must be retained")
         directory = "artifacts/ci/" + name.replace("_", "-")
+        expected_export = (
+            f"uv export --locked {profile} --no-hashes --no-emit-project "
+            f"--output-file {directory}/requirements.txt"
+        )
+        require(normalize(exports[0]["run"]) == expected_export, "Wrong dependency export")
         expected_audit = (
             "uvx --from pip-audit==2.10.1 pip-audit --strict --disable-pip --no-deps "
             f"-r {directory}/requirements.txt --format json --output {directory}/pip-audit.json"
@@ -298,14 +296,17 @@ def validate_policy(workflow: dict, action: dict) -> None:
     )
     trivy = next(s for s in steps if s.get("uses", "").startswith("aquasecurity/trivy-action@"))
     require(normalize(trivy["if"]) == SCAN_CONDITION, "Image scan condition weakened")
-    for key, expected in {
+    expected_trivy = {
+        "version": "v0.76.2",
+        "input": OCI_ARCHIVE,
+        "format": "json",
+        "output": "artifacts/ci/${{ inputs.artifact-name }}/trivy.json",
         "severity": "HIGH,CRITICAL",
         "exit-code": "1",
         "ignore-unfixed": "false",
         "scanners": "vuln",
-        "image-ref": "bank-marketing-api:ci",
-    }.items():
-        require(trivy["with"].get(key) == expected, "Image vulnerability policy weakened")
+    }
+    require(trivy.get("with") == expected_trivy, "Wrong Trivy archive, policy or report")
     syft = next(s for s in steps if s.get("uses", "").startswith("anchore/sbom-action@"))
     require(
         normalize(syft["if"]) == VERIFIED_SCAN_CONDITION,
