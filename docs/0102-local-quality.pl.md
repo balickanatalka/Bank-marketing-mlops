@@ -5,6 +5,9 @@ tags: [rag, mlops, local-validation, evidence]
 
 # Lokalna jakość Bank Marketing MLOps — raport A–J
 
+> Raport historyczny z 15 grudnia. Opisy usług, poleceń i otwartych prac dotyczą
+> tamtego przebiegu. [Bieżący stan projektu](0101-acceptance.pl.md) uwzględnia późniejsze wyniki.
+
 Sporządzono: 2026-12-15T20:28:32+01:00. Zakres: lokalne poprawki i testy istniejącego projektu.
 **Wersja nie jest gotowa do dopuszczenia ani publikacji.** Regresja 35 pytań
 przechodzi, ale odłożony zestaw RAG ma FAIL (83,33% oczekiwanych informacji przy
@@ -219,18 +222,20 @@ przed obsługą żądania; nieudany przebieg v23 zachowano.
 | Niezależna recenzja semantyczna / reprodukcja człowieka | PENDING / BRAK |
 | ML final_test, replay scoring, CT/retraining/promocja, GitHub Actions, nowy obraz, pełne CI/Linux | NIE URUCHAMIANO w tej iteracji |
 
-Nie dostrajano po odłożonym zestawie. Dwa ujawnione problemy kompletności:
+W dwóch odpowiedziach zabrakło kluczowego rozróżnienia lub uzasadnienia.
+W pierwszej model opisał mechanizm bez wskazania jego ograniczenia.
+W drugiej przytoczył powiązaną procedurę, pomijając powód decyzji.
+Zgodność cytatu ze źródłem nie wystarczyła do uzyskania kompletnej odpowiedzi.
+Zachowano **FAIL 83,33%** i status **PENDING** obu formularzy recenzji.
+W tej iteracji nie dostrajano modelu na odłożonym zbiorze. Wynik
+`evaluation-current-source` uwzględniał formatowanie `ingest.py` wykonane
+po `evaluation-final`.
 
-- h07: Czy oszacowanie APProxy jest rzeczywistym PR-AUC? Oczekiwane elementy: oszacowanie, PR-AUC.
-- h09: Dlaczego rejestr każdego cyklu CT jest odrębny? Oczekiwane elementy: SHA, rejestru.
-
-h07 opisuje estymator, ale nie odpowiada wprost na różnicę względem rzeczywistego
-PR-AUC. h09 zwraca bramki CT zamiast uzasadnienia oddzielnego rejestru i SHA.
-Źródłowo poprawne fragmenty nadal mogą nie odpowiadać na pytanie. Ten FAIL
-blokuje dopuszczenie kandydata. Formularze review-development-pending.json
-i review-holdout-pending.json mają status PENDING; nie wpisano fikcyjnych ocen.
-Ostatni przebieg związany z aktualnymi bajtami kodu to evaluation-current-source;
-wcześniejszy evaluation-final poprzedzał formatowanie ingest.py.
+**Korekta poufności z 22 grudnia 2026 r.** Dwa pytania z zamrożonego holdoutu
+były dosłownie przytoczone w publicznej historii tego raportu. Usunięcie ich
+z bieżącej wersji nie usuwa ich z historii. Historycznej ewaluacji nie można
+uznać za w pełni niezależną ani użyć tego zestawu ponownie jako ślepej próby.
+Zasady kolejnej kwalifikacji opisuje [plan oceny](0104-rag-final-evaluation-plan.pl.md).
 
 Zachowano także FAIL wcześniejszych promptów/abstrakcyjnej generacji, początkowej
 kontroli Ruff, próby promtool z niewritable /tmp, probe obrazu bez httpx oraz
@@ -337,8 +342,8 @@ Nie nadpisano tego logu. Inwentarz metadanych nie jest deklaracją kryptograficz
 weryfikacji każdego z tych plików; taką kontrolę wykonano dla manifestu 907 SHA.
 Kod/config/prompt/fakty kandydata pozostają zgodne z zamrożeniem sprzed holdoutu.
 
-docs/AI_USAGE.pl.md, docs/MOODLE_COMPLIANCE.pl.md i docs/ASSESSMENT_EVIDENCE.pl.md
-pozostały lokalne, ignorowane i nieśledzone; ich chronione hashe są zgodne.
+Trzy prywatne dokumenty pozostały lokalne, ignorowane i nieśledzone.
+Potwierdzono zgodność ich sum kontrolnych.
 Nie dodano danych osobowych, sekretów, wag, obrazów ani baz do Git.
 
 Analiza istniejącej macierzy walidacyjnej [[5372,12],[787,7]] potwierdza

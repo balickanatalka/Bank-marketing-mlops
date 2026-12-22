@@ -62,6 +62,9 @@ logs/
 .DS_Store
 Thumbs.db
 
+# Zamrożony zbiór ewaluacyjny RAG
+/evals/rag_holdout_v1.jsonl
+
 # Prywatna dokumentacja lokalna
 private_notes/
 docs/PROJECT_PLAN.md

@@ -1,212 +1,266 @@
 ---
-title: Projekt zaliczeniowy — raport i mapa dowodów
-updated: 2026-12-15
+title: Bank Marketing MLOps — raport techniczny i mapa dowodów
+updated: 2026-12-22
 ---
 
 # 0. Deklaracja i mapa dowodów
 
-Cel: kumulatywny poziom 5,0 według wymagań prowadzącego i `PROJECT_PLAN.md`.
-Status: **nieukończony; przejście do zajęć 13 zablokowane**. Działające
-demonstratory nie zastępują zielonych skanów, dostarczenia przez CI i jakości RAG.
-Repozytorium i obrona pozostają indywidualne; student musi rozumieć oraz samodzielnie
-przedstawić cały przepływ. Nie deklarujemy oceny ani wykonania obrony.
+Projekt indywidualny, docelowy poziom **5,0**. System obejmuje ranking
+kontaktów, lokalne wdrożenie API, obserwację i kontrolowany cykl życia modelu.
+Asystent RAG udostępnia dokumentację. **Brak potwierdzenia gotowości produkcyjnej.**
+Ocena i samodzielna obrona pozostają otwarte.
 
-| Obszar | Implementacja i dokumentacja | Dowód / ograniczenie |
-| --- | --- | --- |
-| Dane, problem, reprodukcja | README, DATA_CARD, manifest, pyproject, uv.lock | Pobrane ponownie UCI i walidacja SHA/schema w izolowanej kopii |
-| Pipeline i eksperymenty | `src/experiments.py`, EXPERIMENT_PROTOCOL | Zapisane eksperymenty, Dummy, karta modelu; testy z rzeczywistym UCI |
-| Testy i kontrakt | `tests/`, API_CONTRACT, OpenAPI v1 | 661 PASS, 23 SKIP w pełnym lokalnym przebiegu; końcowe poprawki RAG osobno 85 PASS; pominięcia nie są PASS |
-| Rejestr i lineage | MODEL_REGISTRY, `src/registry.py` | Metadane, hashe, aliasy, bramki i testy odmowy |
-| CI i dostarczanie | workflow CI, Dockerfile, `scripts/ci_staging.py` | Dodano obowiązkowe CT i demo opublikowanego digesta; brak zdalnego potwierdzenia |
-| Shadow i rollback | instrukcje LESSON10_STAGE1–5 | Lokalny demonstrator, rzeczywiste API i odtwarzanie stanu w testach |
-| Monitoring i SLO | MONITORING, `scripts/measure_slo.py` | SLO jest osobnym, pełnym pomiarem, z progiem czasu i liczby żądań |
-| Dryf i CT | LESSON12, lifecycle modules | Syntetyczny CT i osobna analiza replay bez strojenia na replay |
-| RAG | RAG_MODEL_CARD, `src/rag/`, frozen eval | Rzeczywiste Ollama/Qdrant; próby zachowane, końcowa akceptacja jakości otwarta |
-| Ryzyka i incydenty | THREAT_MODEL, RISK_REGISTER, RUNBOOK | Udokumentowana reakcja i testy scenariuszy awarii |
+| Czego szukasz | Punkt wejścia |
+| --- | --- |
+| Jak odtworzyć wynik i sprawdzić testy | [README](../README.md), [protokół](EXPERIMENT_PROTOCOL.md), [karta końcowa](FINAL_MODEL_CARD.pl.md) |
+| Które wymagania mają dowód | [37 kryteriów](COMPLIANCE_MATRIX.pl.md), [warunki akceptacji](0101-acceptance.pl.md) |
+| Jak zmieniał się stan systemu | [3 grudnia](../reports/readiness_20261203.pl.md), [14 grudnia](../reports/coursework_20261214.pl.md), [15 grudnia](../reports/compliance_audit_20261215.pl.md) |
+| Co sprawdziło zdalne CI | [GitHub Actions dla a199f027](https://github.com/balickanatalka/Bank-marketing-mlops/actions/runs/50948100430) |
 
-Dokładne ścieżki, hashe raportów oraz statusy bieżącego przeglądu zawiera
-[raport gotowości](../reports/readiness_20261203.pl.md).
-Kontynuację z 2026-12-14, świeże testy i pięć decyzji cyklu CT opisuje
-[raport automatyzacji](../reports/coursework_20261214.pl.md).
-Duże obrazy, dane, bazy i wyniki lokalne pozostają w ignorowanym `artifacts/`.
-Nie należy ich dodawać do historii Git.
-
-Aktualny audyt wszystkich 37 wymagań oraz dodatkowych punktów PDF:
-[macierz zgodności](COMPLIANCE_MATRIX.pl.md), [raport audytu](../reports/compliance_audit_20261215.pl.md).
-Braki zewnętrzne i czerwone bramki nie są deklarowane jako spełnione.
-
-## Aktualizacja statusu — 2026-12-17
-
-Dalsze sekcje zachowują historyczne wyniki i daty audytu z 2026-12-15.
-Ostatnie zachowane dowody bezpieczeństwa rozróżniają: izolowany obraz
-ML API po poprawce — **45 HIGH** (2026-12-16; 47 → 45), aktywny
-Qdrant 1.20.0 — **93 HIGH** oraz izolowany Qdrant 1.20.4 — **78 HIGH**
-(2026-12-17; bez przełączenia RAG), Prometheus 3.13.6 — **16 HIGH**
-(2026-12-16) i pełny profil dev — **6 wpisów pip-audit w diskcache/orjson**.
-Skany wymienionych obrazów nie wykazały CRITICAL, ale nadal mają FAIL.
-Wyników nie sumujemy między komponentami i nie zastępujemy nimi wcześniejszych
-raportów. Nie wykonano teraz skanów podatności Trivy/pip-audit ani aktualizacji usług.
-
-Ostatnia ograniczona próba RAG z 2026-12-16: **75% kompletności przy wymaganych
-90% — FAIL**, pomimo poprawnych kontroli HTTP, cytowań i wymaganych odmów.
-Niezależna recenzja człowieka i odtworzenie ze świeżego klonu nadal są PENDING.
-Szczegóły, daty i źródła: [bieżące warunki zamknięcia](0101-acceptance.pl.md).
-
-Publikacja kodu przez `git push` uruchamia CI, w tym testowe budowy i syntetyczne
-CT. Nie uruchamia joba publikacji obrazu. Ten wymaga ręcznego
-`workflow_dispatch` z `publish=true`, gałęzi `main` i sukcesu wszystkich
-siedmiu bramek. Dopiero wtedy następują push obrazu do GHCR i nietrwałe demo
-na runnerze. Żaden z tych etapów nie potwierdza podmiany działających usług.
+Wyniki z 18–22 grudnia 2026 r. opisane jako lokalne to podsumowania zachowanych
+raportów. Surowe żądania, bazy, pakiety modeli i materiały recenzenta pozostają
+poza repozytorium. Publiczne odnośniki do kodu pokazują mechanizm kontroli.
+Każdy wynik odnosi się do wskazanej wersji i zakresu próby.
 
 # 1. Problem i kontekst
 
-System porządkuje potencjalne kontakty kampanii bankowej według prawdopodobieństwa
-subskrypcji lokaty (`y=yes`). Użytkownikiem jest analityk kampanii.
-Predykcja dotyczy chwili przed kontaktem. Główna metryka to Average Precision,
-porównywana z Dummy na tym samym oknie. Recall i precision przy progu 0,5 są
-raportowane oddzielnie. Projekt akademicki nie podejmuje decyzji o realnych osobach.
+Analityk kampanii potrzebuje kolejności kontaktów przed rozpoczęciem rozmów.
+Zmienna `y=yes` oznacza subskrypcję lokaty. Sukces rankingu mierzymy przez
+Average Precision (AP) względem Dummy na tym samym oknie. Dodatkowo raportujemy
+recall i precision przy stałym progu 0,5. Model nie służy do automatycznego
+podejmowania decyzji o klientach.
 
 # 2. Dane
 
-Publiczny [UCI Bank Marketing](https://archive.ics.uci.edu/dataset/222/bank+marketing),
-DOI 10.24432/C5K306, licencja CC BY 4.0, wariant `bank-additional-full.csv`:
-41 188 wierszy × 21 kolumn. Dane mieszane, separator `;`, target `yes/no`.
-Pochodzą z okresu maj 2008–listopad 2010. Manifest zapisuje źródło i SHA-256.
-Szczegóły: [DATA_CARD](DATA_CARD.md), [licencja](../DATA_LICENSE.md).
+[UCI Bank Marketing](https://archive.ics.uci.edu/dataset/222/bank+marketing),
+wariant `bank-additional-full.csv`, obejmuje kampanie portugalskiego banku
+od maja 2008 do listopada 2010. Zawiera 41 188 wierszy i 21 kolumn liczbowych
+i kategorycznych, w tym 4 640 odpowiedzi `yes`. [Manifest](../metadata/data_manifest.json)
+określa źródło i SHA-256. Obowiązuje [CC BY 4.0](../DATA_LICENSE.md).
 
-Ograniczenia: historyczna domena, niezrównoważone klasy, kategorie `unknown`,
-brak pełnych dat i identyfikatora klienta, 12 identycznych wierszy. Równość
-wierszy nie dowodzi tożsamości osoby. `pdays=999` oznacza brak wcześniejszego
-kontaktu. Nie usuwamy automatycznie tych rekordów ani nie udajemy pełnej
-niezależności klientów.
+[Karta danych](DATA_CARD.md) opisuje `unknown` i `pdays=999`, które oznacza
+brak wcześniejszego kontaktu. Brak identyfikatora klienta i pełnych dat ogranicza
+kontrolę powtórzeń. Dwanaście identycznych wierszy nie dowodzi tożsamości osób.
+Dane historyczne mogą słabo reprezentować współczesną kampanię.
 
 # 3. Potok i środowisko
 
-Python jest przypięty w `.python-version`, zależności w `uv.lock`, konfiguracja
-w `configs/`; parametry DVC wskazuje `configs/lesson4.yaml`. Ziarna są jawne. Polecenia odtworzenia potoku
-zawiera README; `dvc repro` łączy przygotowanie, trening i ewaluację.
-Przed treningiem walidowane są schemat i jakość danych.
+[Python 3.12.16](../.python-version), uv 0.13.9, [blokada wersji](../uv.lock)
+i [konfiguracja z ziarnem 42](../configs/config.yaml) określają środowisko.
+`uv run --locked python -m src.cli all` przygotowuje dane, trenuje dwa modele
+i ocenia je na walidacji. [DVC](../dvc.yaml) rozdziela pobranie, walidację,
+przygotowanie, trening i ocenę. Dane można odzyskać z UCI bez prywatnego remote.
 
-Podział chronologiczny: train 60%, validation 15%, final_test 10%, replay 15%.
-Transformacje dopasowywane są na train i współdzielone z inferencją w Pipeline.
-`duration` oraz target nie trafiają do cech. Historyczne final_test/replay nie
-służą strojeniu, retrainingowi ani wyborowi challengera.
+[Walidacja](../src/data/validation.py) poprzedza [podział chronologiczny](LEAKAGE.md).
+Train ma 24 712 wierszy, validation 6 178, final_test 4 118 i replay 6 180.
+[Transformacje](../src/features/build.py) dopasowujemy wyłącznie na train.
+Dziesięć cech dostępnych przed kontaktem nie obejmuje `duration` ani `y`.
+Ten sam dopasowany Pipeline obsługuje późniejszą predykcję.
+
+Lokalne uzupełnienie reprodukcji z 20 grudnia na `3566584` potwierdziło
+wykonanie i powtórzenie etapów DVC bez zaległych zmian po powtórzeniu.
+W dwóch seriach MLflow po sześć modeli maksymalna różnica porównanych metryk
+wyniosła 0. Każda seria miała oddzielną bazę SQLite i artefakty.
 
 # 4. Model i eksperymenty
 
-Model logistyczny z kodowaniem kategorii i skalowaniem jest prostym,
-kontrolowanym rozwiązaniem tabelarycznym. Pozwala sprawdzić proces i porównać
-wynik z Dummy oraz innymi kontrolowanymi wariantami, bez maksymalizowania
-metryki kosztem poprawności. Parametry, metryki i artefakty zapisuje MLflow.
+[Porównanie](../reports/experiment_comparison.md) obejmuje Dummy, dwie regresje
+logistyczne (z wagami klas i bez), Random Forest, HistGradientBoosting i XGBoost.
+[MLflow](../src/experiments.py) zapisuje konfigurację, identyfikatory przebiegów,
+metryki i modele. Na wspólnej walidacji wybieramy największe AP powyżej Dummy,
+pod warunkiem zachowania recall co najmniej na poziomie zwykłej regresji logistycznej.
+Wybrana regresja logistyczna po skalowaniu i kodowaniu kategorii pozwala
+uzyskać ranking dla mieszanych danych przy prostym sposobie predykcji.
 
-[Historyczna karta modelu](MODEL_CARD.md) opisuje kandydata walidacyjnego: AP 0,185046394
-wobec Dummy 0,128520557. Przy progu 0,5 recall wynosi tylko 0,008816121
-(7 z 794 pozytywnych przypadków). Nie uzasadnia to automatycznych decyzji.
-Wersja z karty nie jest potwierdzeniem aktualnie wdrożonego championa.
+| Okno | AP modelu | AP Dummy | Recall klasy yes przy 0,5 |
+| --- | --- | --- | --- |
+| [Walidacja](MODEL_CARD.md) | 0,185046394 | 0,128520557 | 0,008816121 (7/794) |
+| [Jednorazowy final_test](../reports/final_test_20261215.json) | 0,108787363 | 0,068237008 | 0,064056940 |
 
-Po sześciu kontrolowanych eksperymentach zamrożono model i za zgodą użytkownika
-wykonano jednorazowy [raport końcowy](FINAL_MODEL_CARD.pl.md): final_test 4118 rekordów,
-AP 0,108787363 vs Dummy 0,068237008, recall 0,064056940. Raport nie zmienił aliasu
-i nie służy selekcji ani promocji. Pieczęć zużycia pozostaje w metadata.
+Na końcowym oknie precision wyniosła 0,339623, ROC AUC 0,583774, a lift
+w pierwszych 10% rankingu 1,8185. Accuracy 0,927635 była niższa od 0,931763
+dla Dummy. Przy progu 0,5 model pomija ponad 93% przypadków pozytywnych.
+[Zamrożony kandydat](FINAL_MODEL_CARD.pl.md) `bank-marketing-final-candidate` v1
+ma wynik `REPORT_ONLY`. Raport nie zmienił aliasów. Nie wolno ponownie
+wykorzystać final_test ani replay do strojenia lub wyboru wersji.
 
 # 5. Testy
 
-Historyczny pełny przebieg audytu z 2026-12-15: **661 PASS, 23 SKIP**, z wykonaną bramką jakości
-rzeczywistego UCI. Późniejsze testy obejmują nowy mechanizm jednorazowego final_test,
-RAG i jego recenzję, prawdziwy HTTP kontenera oraz BLUE/GREEN. Liczb z nakładających
-się przebiegów nie sumujemy. SKIP nie oznacza PASS; wymagane wejścia i zasoby Docker
-włączane są osobnymi, izolowanymi przebiegami. Szczegóły i JUnit wskazuje raport audytu.
-Czysty Linux odtworzył dane po SHA, pełny potok i rzeczywistą bramkę UCI.
+[Strategia](TEST_STRATEGY.md) obejmuje schemat i jakość danych, transformacje,
+zgodność treningu i predykcji, rejestr, kontrakty, reakcje na błędy oraz
+[rzeczywistą bramkę UCI](../tests/test_uci_quality.py).
+
+- **15 grudnia** w lokalnym audycie zapisano 661 PASS i 23 SKIP.
+- **18–19 grudnia** świeży klon `3566584` na tym samym komputerze dał
+  209/209 zgodnych wersji zależności, 773 PASS, 23 SKIP i 3 testy wyłączone
+  z wyboru. Dodatkowo wyłączono moduł testów `final_evaluation`. JUnit
+  potwierdził wykonanie bramki UCI. Sprawdzono rzeczywiste HTTP 200/422/503.
+  Część integracji wymagała kontenerów lub działającego wydania.
+- **22 grudnia** zdalne zadania funkcjonalne dla `a199f027` zakończyły się
+  sukcesem. Wyniki bezpieczeństwa opisano w sekcji 7.
+
+Przebiegi częściowo się pokrywają. Nie sumujemy ich liczebności. Techniczne
+odtworzenie na tym samym sprzęcie pozostawia [niezależny odbiór](INDEPENDENT_REVIEW.md)
+otwarty.
 
 # 6. Pakowanie i udostępnienie
 
-ML: FastAPI, kontrakt v1, wersjonowane OpenAPI, testy wejścia/wyjścia i parytetu
-Pipeline. Pakiet skops, manifest i zewnętrzny oczekiwany hash są sprawdzane przed
-deserializacją. Rozróżniamy żywotność i gotowość. Rejestr ma metadane, aliasy
-oraz regułę promocji. Hash integralności nie jest podpisem autora.
+[Lokalny rejestr](MODEL_REGISTRY.pl.md) rozdziela rejestrację, nadanie aliasu
+`challenger` i promocję. Pakiet zawiera model skops z transformacjami, schemat
+i manifest. Przy ładowaniu przenośnego pakietu [kod](../src/serving_bundle.py)
+sprawdza zewnętrzną oczekiwaną sumę potwierdzenia (receipt) oraz integralność
+plików przed deserializacją. Suma kontrolna nie potwierdza autorstwa.
 
-RAG: oddzielny endpoint `/api/v1/ask`, port 8032, publiczna lista źródeł,
-cytowania i wersje indeksu/promptu/wag. Nie wpływa na endpoint ML i nie ma
-narzędzi zmieniających rejestr. [Karta i instrukcja](RAG_MODEL_CARD.pl.md).
+[FastAPI](../src/serving.py) udostępnia [kontrakt v1](api/openapi-v1.json).
+`GET /health` sprawdza proces, `GET /ready` gotowość, a `GET /model-info`
+wersję załadowaną do pamięci. `POST /api/v1/predict` obsługuje predykcje.
+Błędne wejście daje 422, niedostępny model 503. [Pochodzenie modelu](LINEAGE.md)
+łączy wersję i receipt z przebiegiem MLflow, kodem, konfiguracją, blokadą
+zależności oraz sumami danych. Gdy źródła miały lokalne zmiany, sam Git SHA
+nie wystarcza do identyfikacji wersji. W lokalnym przeglądzie wdrożenia powiązano
+identyfikator przebiegu, sumę modelu, manifest wydania, wyniki 200 par SHADOW,
+identyfikator obrazu i dziennik promocji oraz wycofania.
+
+## Asystent dokumentacji
+
+Oddzielny endpoint `POST /api/v1/ask` korzysta z Microsoft Agent Framework,
+Qdrant i modeli Ollama. [Karta RAG](RAG_MODEL_CARD.pl.md) opisuje dozwolone
+źródła, ślady, cytowania, odmowy i ograniczenia. Asystent nie zmienia modeli.
+
+Lokalny DEV20 z 22 grudnia dla `balanced_v1 / rag_v32` uzyskał **PASS rozwojowy**.
+W 13 z 14 przypadków wymagających odpowiedzi spełniono kryterium kompletności,
+poprawności i źródła (**92,86%**). Potwierdzono 6/6 wymaganych odmów.
+P95 wyniósł **3,282 s** przy zapisanych wynikach wyszukiwania. [Kod oceny rozwojowej](../scripts/evaluate_rag_development.py)
+opisuje kryteria automatyczne. Czas DEV20 nie obejmuje pełnego HTTP z Qdrant.
+
+Niezależna kwalifikacja pozostaje **PENDING**. W publicznej historii znalazły się
+dwa pytania z odłożonego zbioru. Ogranicza to niezależność historycznej ewaluacji
+(**FAIL 83,33%**). [Zestawienie prób](0101-acceptance.pl.md#jakość-rag)
+oddziela te wyniki od wcześniejszej próby HTTP oraz od DEV20.
 
 # 7. CI i łańcuch dostaw
 
-CI obejmuje lint, testy, walidację, trening kontrolny, audyt zależności,
-historię sekretów, skan obrazu oraz SBOM. Pełny audyt obejmuje też opcjonalne
-SDK RAG (`--all-extras`). Publikacja wymaga sukcesu wszystkich bramek.
-Wyłączenie telemetrii MLflow używa `MLFLOW_DISABLE_TELEMETRY=true`.
+[GitHub Actions](../.github/workflows/ci.yml) na czystym runnerze sprawdza
+kod, dane UCI, testy, krótki trening, budowę OCI i cykl życia. [Kontrola obrazu](../.github/actions/check-image/action.yml)
+wiąże SBOM i atestacje pochodzenia z digestem. Nie deklarujemy podpisu autora.
 
-2026-12-15 ponowiono skany. filelock podniesiono do 4.3.0 w locku; przypięte poprawki
-glibc/OpenSSL zmniejszyły Trivy z 51 do 43 zgłoszeń HIGH/CRITICAL. Pozostałe nie mają
-wskazanych poprawek. Pełny pip-audit nadal wykazuje 6 wpisów w 2 pakietach
-(diskcache i orjson). Obraz runtime nie ma zgłoszeń Python w tym skanie.
-SBOM 3066 komponentów i powiązanie atestacji z obrazem zweryfikowano; Gitleaks historii
-nie wykrył sekretów. Publikacja pozostaje zablokowana. Nie usunięto DVC,
-nie obniżono severity, nie ukryto usterek bez poprawki.
+W [przebiegu 50948100430](https://github.com/balickanatalka/Bank-marketing-mlops/actions/runs/50948100430)
+trzy zadania funkcjonalne i Gitleaks historii uzyskały PASS.
+`security_dev` oraz `security_runtime` (pip-audit) i `security_image` (Trivy)
+uzyskały **FAIL**. Cały workflow ma wynik **FAIL**, `publish` ma status SKIPPED.
+Skan sekretów obejmuje rozpoznawane wzorce. Nie gwarantuje braku danych osobowych
+czy poufnych. [Zestawienie](0101-acceptance.pl.md#github-actions-i-bezpieczeństwo)
+oddziela starsze liczniki podatności od aktualnego wyniku CI.
 
 # 8. Wdrożenie i wycofanie
 
-Istnieją sloty BLUE/GREEN, shadow, kontrolowana promocja i przetestowany rollback.
-Nieudane przełączenie oraz późniejsza awaria zatwierdzonego wydania mają osobne
-procedury odzyskania. Demonstratory lokalne nie są dowodem nowej automatycznej
-dostawy z zielonego CI. Publikacja obrazu i zdalne staging pozostają zablokowane.
+Operator uruchamia [skrypt demo](../scripts/demo_lesson10.py) dla przygotowanych
+artefaktów. Skrypt weryfikuje sumy, uruchamia BLUE v1 i GREEN v2 w Compose
+oraz sprawdza je przez HTTP. [Raport slotów](../reports/lesson10_stage2.pl.md)
+dokumentuje lokalne automatyczne wdrożenie. Dostarczenie przez GHCR wymaga
+osobnego wywołania na `main` i siedmiu zielonych bramek. Brakuje wykonanej
+ścieżki CI → GHCR → [staging](../scripts/ci_staging.py) dla tego samego obrazu.
 
-Workflow zawiera już automatyczny staging po dopuszczonej publikacji: pobiera
-dokładnie sprawdzony digest, ładuje nowy model syntetyczny i wymaga prawdziwej
-predykcji HTTP v1. Błąd daje nieudany job i zachowany raport. Ta ścieżka nie ma
-jeszcze dowodu nowego zielonego uruchomienia zdalnego. Osobne lokalne testy Docker
-potwierdziły HTTP z modelem i bez modelu oraz 30 testów slotów BLUE/GREEN.
-Obowiązkowy job `lifecycle_checks` poprzedza publikację i sprawdza osobny cykl CT.
+Lokalne próby z 20–21 grudnia korzystały z syntetycznych rekordów i rzeczywistych
+wywołań HTTP. Pierwszy klient PROBE zakończył pracę przed wysłaniem żądań
+z powodu błędu importu. Po poprawce potwierdzono 32/32 kontrole BLUE/GREEN.
+W odrębnej serii SHADOW klient otrzymał 12/12 odpowiedzi BLUE z kodem 200,
+także podczas trzech błędów i trzech przekroczeń czasu po stronie kopii GREEN.
+Walidator offline potwierdził 61/61 kontroli.
+
+1. W trybie SHADOW klienci otrzymali odpowiedzi BLUE. GREEN ukończył
+   200/200 unikalnych par i przeszedł kwalifikację przed promocją.
+   Porównanie konfiguracji kontenerów zachowało pomocniczy FAIL z powodu
+   zmiany reprezentacji `OomKillDisable` z `false` na `null`.
+2. Po zatwierdzeniu GREEN trzy kolejne odpowiedzi 503 wyzwoliły
+   [automatyczny rollback](../scripts/rollback_lesson10.py).
+   Powrót do BLUE v1 zajął **2,609 s**. Potwierdzono HTTP 200, generację 5,
+   `champion=1` i `challenger=2`.
+3. **Mechanizm PASS, zgodność proceduralna FAIL.** Plan uwzględnił tylko jedno
+   z dwóch sprawdzeń gotowości BLUE. Wykonano 7 bezpośrednich predykcji zamiast 6.
+   To oddzielna kategoria od ośmiu predykcji przez router (5 × 200 i 3 × 503).
+
+[Wcześniejsza demonstracja](../reports/lesson10_stage5.pl.md) ma własny pomiar.
+Odzyskiwanie przerwanego przełączenia i wycofanie już aktywnego GREEN
+to dwa odrębne przypadki.
 
 # 9. Monitoring
 
-Prometheus udostępnia metryki systemu, danych, modelu po etykietach i rankingu.
-Alerty oraz raporty mają progi i status niedostępności zamiast sztucznego zera.
-SLI/SLO: dostępność co najmniej 99% i p95 poniżej 0,5 s w pełnych 30 minutach.
-Pomiar wymaga co najmniej 1500 żądań; skrócony przebieg nie może zwrócić PASS.
-Wynik jest związany z konkretnym obrazem, modelem i syntetycznym obciążeniem.
-Nie przenosimy go automatycznie na późniejszy build ani rzeczywisty ruch banku.
-Świeży pełny pomiar 2026-12-15 zakończył się PASS: 1800 sekund, 1800/1800 żądań,
-dostępność 100%, p95 klienta 47 ms, serwera 22,96 ms. Dotyczy poprawionego obrazu
-461886… i zamrożonego modelu UCI, przy jednym syntetycznym rekordzie na sekundę.
-Dowód: [agregat SLO](../reports/slo_20261215.json).
+[Prometheus i OpenTelemetry](MONITORING.pl.md) obejmują opóźnienia i błędy HTTP,
+jakość danych i dryf, a po otrzymaniu etykiet również AP, recall i lift.
+[Raport okien](../scripts/report_monitoring.py) oznacza brak etykiet jako brak
+dostępnej metryki. [Reguły](../configs/prometheus/rules.yaml) wymagają m.in.
+ponad 2% odpowiedzi 5xx i co najmniej 50 żądań w oknie przez 5 minut.
+Alert dryfu wymaga dwóch kolejnych okien i udziału dryfujących cech powyżej 30%.
+
+**SLO usługi** wymaga ≥1800 s, ≥1500 predykcji, dostępności ≥99% oraz p95
+**<500 ms** zarówno u klienta, jak i w histogramie Prometheusa. Historyczny
+profil syntetyczny obejmował jednego klienta i jeden rekord na sekundę.
+
+| Zakres | Czas i sukcesy | Dostępność | p95 klienta / PromQL | Stan |
+| --- | --- | --- | --- | --- |
+| [3 grudnia](../reports/readiness_20261203.pl.md), obraz `2c845d…` | 1800 s, 1800/1800 | 100% | 47 / 21,34 ms | PASS historyczny |
+| [15 grudnia](../reports/slo_20261215.json), obraz `461886…` | 1800 s, 1800/1800 | 100% | 47 / 22,961 ms | PASS historyczny |
+| Aktualna para, obraz `9e65ca…` i BLUE v1 (receipt `c04932…`) | Brak pomiaru | — | — | **BLOCKED** |
+
+W kontroli stabilności VM oczekiwanie zaplanowane na 60 s zajęło 77,895 s.
+Odnotowano przestój i soft lockup. Kontrola środowiska nie mierzyła opóźnienia
+API. Żaden wcześniejszy PASS nie kwalifikuje nowej pary obraz–model.
 
 # 10. Dryf i ponowne trenowanie
 
-Replay oceniono tylko do odczytu. Błąd proxy AP około 0,199 ujawnia jego
-ograniczenia; proxy nie jest bramką promocji. Analiza wieku i wykształcenia
-podaje support i niepewność, bez twierdzenia o równości wyników w populacji.
+[Kontrolowany trening](LESSON12.pl.md) wykorzystuje oddzielne kohorty
+syntetyczne. Dwa oznaczone okna dryfu wykryte przez PSI/TV mogą uruchomić
+[wyzwalacz](../scripts/trigger_drift_ct.py). Okna stanowią sygnał.
+Trening korzysta z nowych danych po weryfikacji etykiet, chronologii,
+rozłączności identyfikatorów i sum kontrolnych. Zdarzenia są deduplikowane.
 
-CT ma osobne kohorty syntetyczne, kontrolę etykiet, chronologii i hash,
-deduplikację wyzwalaczy oraz porównanie champion/challenger na tym samym oknie
-i kotwicy. Brak etykiet lub dowodów blokuje zmianę. Shadow i smoke poprzedzają
-aktywację; rzeczywista awaria gotowości GREEN przywraca poprzednią wersję.
-Nie wdrożono automatycznego treningu na prawdziwym ruchu ani replay.
+[Bramki](../src/continuous_training.py) porównują challengera z championem
+i Dummy na nowym oknie i na stałym zbiorze odniesienia. Wymagają AP ponad
+Dummy oraz braku spadku AP i recall wobec championa. Przed aktywacją
+sprawdzane są także kontrakt, pochodzenie, SHADOW i gotowość.
+[Zapisane scenariusze](../reports/LIFECYCLE_STATUS.pl.md) potwierdzają
+`PROMOTED` dla poprawnego kandydata, `REJECT` dla regresji,
+`ROLLED_BACK` przy awarii aktywacji i `BLOCKED` przy braku etykiet
+lub niezgodnej sumie danych.
+
+**Rozszerzenie** ocenia, czy metryka ogólna ukrywa różnice między grupami.
+[Analiza replay](../reports/lesson12_lifecycle.pl.md) obejmuje 6 180 rekordów,
+trzy grupy wieku i trzy grupy wykształcenia. Raport podaje liczebności,
+przedziały Wilsona dla precision i recall oraz bootstrap dla AP.
+Małe grupy zwiększają niepewność. Nie dowiedziono równego traktowania w populacji.
+Średni błąd bezwzględny przybliżenia AP wyniósł 0,199052. Przybliżenie nie służy
+do promocji.
 
 # 11. Ryzyka i runbook
 
-[Model zagrożeń](THREAT_MODEL.pl.md), [rejestr ryzyk](RISK_REGISTER.pl.md),
-[procedura incydentowa](RUNBOOK.pl.md). Ryzyka otwarte obejmują historię danych,
-niestabilność małych podgrup, opóźnione etykiety, podatności zależności,
-nieuprawnioną zmianę pakietu i błędną interpretację jakości proxy.
-RAG dodaje ryzyko nieistotnego cytatu, injection oraz kosztu lokalnych modeli.
-Odpowiedź RAG nie uprawnia do zmiany aliasu ani obchodzenia bramek bezpieczeństwa.
+[Model zagrożeń](THREAT_MODEL.pl.md), [rejestr ryzyk](RISK_REGISTER.pl.md)
+i [runbook](RUNBOOK.pl.md) obejmują m.in. naruszenie integralności pakietu,
+brak etykiet, błędną interpretację jakości, podatności oraz ryzyka RAG.
+
+W [teście awarii monitorowanej usługi](../reports/lesson11_monitoring.pl.md)
+API zwracało 503. Alert `BankPredictionErrors` odczytano w stanie `firing`
+po 347,922 s. Przyczyną było błędne potwierdzenie integralności pakietu.
+Po przywróceniu właściwego receipt dla tego samego obrazu i modelu potwierdzono
+gotowość HTTP 200, predykcję v1 oraz `up=1`. To osobna próba od rollbacku
+i od pomiarów SLO.
 
 # 12. Podsumowanie
 
-Potok, kontrakt, rejestr, monitoring i lokalny cykl życia mają implementację
-oraz dowody. Brakuje zakończonych bramek bezpieczeństwa, dopuszczonej dostawy
-przez CI i akceptacji jakości RAG. Pełną gotowość do zajęć 13 można zadeklarować
-dopiero po zamknięciu tych punktów oraz aktualizacji mapy dowodów.
+Zachowane dowody obejmują reprodukcję techniczną, lokalne wdrożenie,
+obserwację, wycofanie i kontrolowany cykl życia modelu. Najważniejsze ograniczenia
+to niski recall, trzy niezaliczone bramki bezpieczeństwa, brak dostawy obrazu
+przez CI, proceduralny FAIL demonstracji, brak bieżącego SLO i otwarta
+niezależna kwalifikacja RAG. [Warunki akceptacji](0101-acceptance.pl.md)
+rozdzielają te decyzje.
 
 # 13. Nota o AI
 
-Codex pomagał w audycie wymagań, implementacji kodu, testach, diagnozie błędów
-i redakcji dokumentacji, w tym RAG, przeglądzie gotowości z 2026-12-03
-oraz automatyzacji CI i demo z 2026-12-14.
-Wyniki liczbowe pochodzą z zapisanych przebiegów, nie z odpowiedzi modelu językowego.
-Student odpowiada za własny przegląd, rozumienie decyzji, zgodność z zasadami
-zajęć i samodzielną obronę. Nie deklarujemy, że ten przegląd lub obrona już nastąpiły.
+Codex wspierał analizę wymagań, implementację, przygotowanie testów, diagnostykę,
+prace nad RAG i CI oraz redakcję dokumentacji, w tym aktualizację z 22 grudnia.
+Wyniki liczbowe pochodzą z zapisanych przebiegów. Autor odpowiada za własny
+przegląd, wyjaśnienie decyzji, zgodność z zasadami zajęć i samodzielną obronę.
+Pomoc AI nie stanowi niezależnej recenzji.
 
 # 14. Źródła
 
@@ -217,6 +271,6 @@ zajęć i samodzielną obronę. Nie deklarujemy, że ten przegląd lub obrona ju
 - [FastAPI](https://fastapi.tiangolo.com/), MIT.
 - [Prometheus](https://prometheus.io/docs/introduction/overview/), Apache-2.0.
 - [OpenTelemetry Python](https://opentelemetry.io/docs/languages/python/), Apache-2.0.
-- Źródła, licencje i wagi RAG: [RAG_MODEL_CARD](RAG_MODEL_CARD.pl.md).
-- Pełniejsze informacje o komponentach: [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md).
-- Wymagania prowadzącego przekazane przez użytkownika i lokalny `PROJECT_PLAN.md`.
+- [Karta RAG i źródła wag](RAG_MODEL_CARD.pl.md).
+- [Pochodzenie i licencje komponentów](THIRD_PARTY_NOTICES.md).
+- Kryteria projektu zaliczeniowego udostępnione przez prowadzącego w Moodle.
