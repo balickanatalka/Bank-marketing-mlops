@@ -130,3 +130,7 @@ opis problemów bez treści pytań.
 Dane UCI są objęte [CC BY 4.0](DATA_LICENSE.md). Własny kod projektu nie ma
 licencji open source. [Licencje komponentów](docs/THIRD_PARTY_NOTICES.md)
 oraz [karta danych](docs/DATA_CARD.md) opisują pochodzenie i warunki użycia.
+
+## Wykorzystanie AI
+
+Projekt wykonano z pomocą sztucznej inteligencji.
