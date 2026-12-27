@@ -14,6 +14,18 @@ Brak potwierdzenia gotowości produkcyjnej.
 [Warunki akceptacji](docs/0101-acceptance.pl.md) ·
 [Runbook](docs/RUNBOOK.pl.md)
 
+## Jak uruchomić projekt po pobraniu z GitHuba
+
+1. **[QUICKSTART — pierwsza predykcja i MLflow](docs/QUICKSTART.pl.md)** prowadzi od pobrania kodu przez trening na danych UCI do FastAPI i porównania sześciu modeli. Wystarczy CPU.
+2. **[FULL_SETUP — instalacja i moduły dodatkowe](docs/FULL_SETUP.pl.md)** opisuje też DVC, testy, indeks RAG, monitoring, BLUE/GREEN, SHADOW i zatrzymanie usług.
+
+Wybierz jedną ścieżkę startową. Jeśli korzystasz z instrukcji powyżej, pomiń
+ponowne klonowanie i trening z sekcji „Odtworzenie po świeżym klonie”.
+Oznaczenia statusu odnoszą się do bloków w obu instrukcjach. Wyniki `TESTED`
+dotyczą Windows 11 i wskazanego w nich commitu z próby 27.12.2026.
+Linux i późniejsze rewizje mają status `NOT TESTED`. Start kontenerów
+i sieciowy SHADOW pozostają `BLOCKED`. Trzy bramki Security mają wynik `FAIL`.
+
 ## Co pokazały pomiary
 
 | Obszar | Wynik | Jak go interpretować |
